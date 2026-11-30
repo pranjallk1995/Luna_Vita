@@ -3,7 +3,7 @@
 ![Docker required](https://img.shields.io/badge/Docker-required-2496ED?logo=docker&logoColor=white)
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
 ![Luna Sentia required](https://img.shields.io/badge/Luna_Sentia-required-6C5CE7?logo=docker&logoColor=white)
-![Status: v2.0](https://img.shields.io/badge/Status-v2.0-2EA043)
+![Status: v3.0](https://img.shields.io/badge/Status-v3.0-2EA043)
 
 **Track food, water, workouts, body measurements and lab reports by chatting with your AI assistant.**
 Tell it what you ate; it works out the calories and macros and logs them in Vita. Vita shows your day, your month,
