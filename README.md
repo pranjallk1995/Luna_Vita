@@ -72,7 +72,7 @@ The [wiki](https://github.com/pranjallk1995/Luna_Vita/wiki) has the full referen
 | [Development](https://github.com/pranjallk1995/Luna_Vita/wiki/Development) | Project structure, modules, tests |
 | [Operations](https://github.com/pranjallk1995/Luna_Vita/wiki/Operations) | The database UI |
 
-The UI follows [UI_STYLE_GUIDE.md](UI_STYLE_GUIDE.md).
+The UI follows the shared [Luna UI style guide](https://github.com/pranjallk1995/Luna_Sentia/blob/main/UI_STYLE_GUIDE.md) in Luna Sentia.
 
 ## Releases and development
 
