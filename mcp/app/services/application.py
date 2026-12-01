@@ -299,6 +299,17 @@ class FoodService:
             updated.append({key: result[key] for key in ("food_name", "image_url", "entries_updated")})
         return {"updated_count": len(updated), "failed_count": len(failed), "updated": updated, "failed": failed}
 
+    def _shows(self, url: str | None, wanted_id: str | None) -> bool:
+        """Whether a food's image is the wanted Visia image (any image, when none is wanted)."""
+        if not wanted_id:
+            return True
+        return bool(url and self.images.is_visia_url(url) and self.images.image_id(url) == wanted_id)
+
+    @staticmethod
+    def _named(food: dict[str, Any], needle: str) -> bool:
+        spellings = [food["name"], *food["aliases"]]
+        return not needle or any(needle in FoodName.key(spelling) for spelling in spellings)
+
     def search_images(
         self, query: str | None = None, image: str = "any", image_url: str | None = None
     ) -> dict[str, Any]:
@@ -316,14 +327,8 @@ class FoodService:
         for food in catalog.names():
             url = own.get(catalog.key(food["name"]))
             kind = "own" if url else "none"
-            if image != "any" and kind != image:
-                continue
-            if wanted_id and not (url and self.images.is_visia_url(url) and self.images.image_id(url) == wanted_id):
-                continue
-            spellings = [food["name"], *food["aliases"]]
-            if needle and not any(needle in FoodName.key(spelling) for spelling in spellings):
-                continue
-            foods.append({"food_name": food["name"], "entries": food["entries"], "image_url": url, "image": kind})
+            if image in ("any", kind) and self._shows(url, wanted_id) and self._named(food, needle):
+                foods.append({"food_name": food["name"], "entries": food["entries"], "image_url": url, "image": kind})
         counts = {kind: sum(1 for food in foods if food["image"] == kind) for kind in ("own", "none")}
         return {"count": len(foods), "image_counts": counts, "foods": foods}
 

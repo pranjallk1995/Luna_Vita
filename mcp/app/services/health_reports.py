@@ -15,6 +15,14 @@ def test_key(name: str | None) -> str:
     return re.sub(r"[^0-9a-z]+", "", (name or "").casefold()).removesuffix("s")
 
 
+def against_range(value: float, low: float | None, high: float | None) -> str:
+    if low is not None and value < low:
+        return "low"
+    if high is not None and value > high:
+        return "high"
+    return "normal"
+
+
 def status_of(result: dict[str, Any]) -> str:
     """low, high, abnormal, normal, or unknown: the printed flag, else the value against its range.
 
@@ -26,11 +34,7 @@ def status_of(result: dict[str, Any]) -> str:
         return flag
     value, low, high = result.get("value"), result.get("reference_low"), result.get("reference_high")
     if value is not None and (low is not None or high is not None):
-        if low is not None and value < low:
-            return "low"
-        if high is not None and value > high:
-            return "high"
-        return "normal"
+        return against_range(value, low, high)
     text, expected = (result.get("value_text") or "").strip(), (result.get("reference_range") or "").strip()
     if text and expected and not any(character.isdigit() for character in expected):
         return "normal" if text.casefold() == expected.casefold() else "abnormal"
@@ -56,17 +60,7 @@ class HealthReportService:
         about = self.lexia.lab_tests() if reports else {}
         wanted = test_key(test_name) if test_name else ""
         for report in reports:
-            for result in report["results"]:
-                result["status"] = status_of(result)
-                result["about"] = about.get(test_key(result["test_name"]))
-                result["history"] = [
-                    point for point in history.get(test_key(result["test_name"]), [])
-                    if point["document_id"] != report["document_id"] and (point["date"] or "") < (report["date"] or "")
-                ]
-            counts = {status: 0 for status in STATUSES}
-            for result in report["results"]:
-                counts[result["status"]] += 1
-            report["counts"] = {"tests": len(report["results"]), **counts, "out_of_range": counts["low"] + counts["high"] + counts["abnormal"]}
+            self.annotate(report, history, about)
             if wanted or only_out_of_range:
                 report["results"] = [
                     result for result in report["results"]
@@ -74,6 +68,21 @@ class HealthReportService:
                     and (not only_out_of_range or result["status"] in ("low", "high", "abnormal"))
                 ]
         return {"reports": reports, "count": len(reports)}
+
+    @staticmethod
+    def annotate(report: dict[str, Any], history: dict[str, list[dict[str, Any]]], about: dict[str, Any]) -> None:
+        """Give each result its status, what the test measures, and its earlier values; count the statuses."""
+        for result in report["results"]:
+            result["status"] = status_of(result)
+            result["about"] = about.get(test_key(result["test_name"]))
+            result["history"] = [
+                point for point in history.get(test_key(result["test_name"]), [])
+                if point["document_id"] != report["document_id"] and (point["date"] or "") < (report["date"] or "")
+            ]
+        counts = {status: 0 for status in STATUSES}
+        for result in report["results"]:
+            counts[result["status"]] += 1
+        report["counts"] = {"tests": len(report["results"]), **counts, "out_of_range": counts["low"] + counts["high"] + counts["abnormal"]}
 
     @staticmethod
     def history(reports: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
