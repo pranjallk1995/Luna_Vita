@@ -9,6 +9,8 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.core.clock import LocalClock
 
+START_AFTER_END = "start_date cannot be after end_date."
+
 MealType = Literal["breakfast", "lunch", "dinner", "snack", "other"]
 Sex = Literal["male", "female", "other"]
 VerdictKind = Literal["prefer", "avoid", "neutral"]
@@ -288,7 +290,7 @@ class FoodRename(BaseModel):
         if self.current_name == self.new_name:
             raise ValueError("new_name must differ from current_name.")
         if self.start_date and self.end_date and self.start_date > self.end_date:
-            raise ValueError("start_date cannot be after end_date.")
+            raise ValueError(START_AFTER_END)
         return self
 
 
@@ -306,7 +308,7 @@ class BulkUpdate(BaseModel):
     @model_validator(mode="after")
     def valid_change(self) -> "BulkUpdate":
         if self.start_date > self.end_date:
-            raise ValueError("start_date cannot be after end_date.")
+            raise ValueError(START_AFTER_END)
         changes = self.changes
         if not changes:
             raise ValueError("Give at least one value to change.")
@@ -484,7 +486,7 @@ class AnalysisRange(BaseModel):
     @model_validator(mode="after")
     def valid_range(self) -> "AnalysisRange":
         if self.start_date > self.end_date:
-            raise ValueError("start_date cannot be after end_date.")
+            raise ValueError(START_AFTER_END)
         if (self.end_date - self.start_date).days + 1 > self.MAX_DAYS:
             raise ValueError(f"The range can cover at most {self.MAX_DAYS} days.")
         return self

@@ -6,6 +6,7 @@ import { combine, currentClock, today } from "../clock";
 import { GOAL_LIMITS_ML, MAX_DRINK_ML, QUICK_ADD_ML, drinkAmount, drinkTime, formatMl, goalAmount, progressOf } from "../water";
 import { Dialog } from "./Dialog";
 import { useToast } from "./Toasts";
+import { focusOnMount } from "../focus";
 
 function GoalDialog({ goal, onClose }: { goal: number; onClose: () => void }) {
   const act = useAct();
@@ -27,7 +28,7 @@ function GoalDialog({ goal, onClose }: { goal: number; onClose: () => void }) {
       <form className="lv-form" onSubmit={submit}>
         <label className="lv-field">
           Goal (ml)
-          <input className="lv-input" name="goal" type="number" min={GOAL_LIMITS_ML[0]} max={GOAL_LIMITS_ML[1]} step="50" defaultValue={goal} autoFocus />
+          <input className="lv-input" name="goal" type="number" min={GOAL_LIMITS_ML[0]} max={GOAL_LIMITS_ML[1]} step="50" defaultValue={goal} ref={focusOnMount} />
         </label>
         {error && <p className="lv-alert lv-alert-error">{error}</p>}
         <button className="lv-button lv-button-primary" type="submit">

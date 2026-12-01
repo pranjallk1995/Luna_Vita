@@ -7,6 +7,7 @@ import { combine, currentClock } from "../clock";
 import { messageOf } from "../lib";
 import { Dialog } from "./Dialog";
 import { useToast } from "./Toasts";
+import { focusOnMount } from "../focus";
 
 const METRIC_INPUTS = [
   ["bmr", "BMR (kcal/day)", { min: 0, step: 1 }],
@@ -46,7 +47,7 @@ function MeasurementDialog({ day, settings, onClose }: { day: string; settings: 
       <form className="lv-form" onSubmit={submit}>
         <label className="lv-field">
           Weight (kg)
-          <input className="lv-input" name="weight" type="number" min="0" step="0.1" autoFocus />
+          <input className="lv-input" name="weight" type="number" min="0" step="0.1" ref={focusOnMount} />
         </label>
         <div className="lv-form-row">
           <label className="lv-field">

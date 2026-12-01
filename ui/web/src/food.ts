@@ -68,7 +68,7 @@ export function textError(value: unknown, label: string, required: boolean, maxL
 
 export function numberError(value: unknown, label: string, maximum: number, whole: boolean): string | null {
   const text = String(value ?? "").trim();
-  const parsed = text === "" ? NaN : Number(text);
+  const parsed = text === "" ? Number.NaN : Number(text);
   if (!Number.isFinite(parsed)) return `${label} must be a valid number.`;
   if (parsed < 0) return `${label} cannot be negative.`;
   if (parsed > maximum) return `${label} cannot exceed ${maximum.toLocaleString("en-US")}.`;

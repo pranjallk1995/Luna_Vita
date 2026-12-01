@@ -10,6 +10,7 @@ import { Dialog } from "./Dialog";
 import { AddFoodImage, FoodPhoto } from "./FoodPhoto";
 import { SectionHead } from "./shared";
 import { useToast } from "./Toasts";
+import { focusOnMount } from "../focus";
 
 const NUTRITION_INPUTS = [
   ["calories", "Calories kcal", "1"],
@@ -98,7 +99,7 @@ function FoodDialog({ day, settings, onClose }: { day: string; settings: Setting
         <div className="vt-form-2-1">
           <label className="lv-field">
             Food / supplement
-            <input className="lv-input" name="name" maxLength={200} defaultValue={preset?.food_name} autoFocus />
+            <input className="lv-input" name="name" maxLength={200} defaultValue={preset?.food_name} ref={focusOnMount} />
           </label>
           <label className="lv-field">
             Quantity
@@ -186,7 +187,7 @@ function FoodEditor({ entry, settings, onDone, onDirty }: { entry: FoodEntry; se
       <div className="vt-edit-top">
         <label className="lv-field">
           Food / supplement
-          <input className="lv-input" value={draft.food_name} onChange={change("food_name")} autoFocus />
+          <input className="lv-input" value={draft.food_name} onChange={change("food_name")} ref={focusOnMount} />
         </label>
         <label className="lv-field">
           Quantity

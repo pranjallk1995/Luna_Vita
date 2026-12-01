@@ -7,6 +7,7 @@ import { messageOf } from "../lib";
 import { WORKOUT_TYPES, exerciseDraft, exercisePayload, statusOf } from "../workouts";
 import { Dialog } from "./Dialog";
 import { useToast } from "./Toasts";
+import { focusOnMount } from "../focus";
 
 function TypeOptions() {
   return (
@@ -60,7 +61,7 @@ function ExerciseDialog({ day, exercise, onClose }: { day: string; exercise?: Ex
         <div className="vt-form-2-1">
           <label className="lv-field">
             Exercise
-            <input className="lv-input" name="exercise" maxLength={120} placeholder="Barbell squat" defaultValue={initial?.exercise} autoFocus />
+            <input className="lv-input" name="exercise" maxLength={120} placeholder="Barbell squat" defaultValue={initial?.exercise} ref={focusOnMount} />
           </label>
           <label className="lv-field">
             Type

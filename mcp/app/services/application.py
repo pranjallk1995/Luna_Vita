@@ -58,6 +58,8 @@ from app.data.repositories import (
 from app.integrations.visia import VisiaImageCatalog, VisiaUnavailableError
 from app.core.config import AppConfig
 
+END_BEFORE_START = "end must be on or after start"
+
 
 logger = logging.getLogger(__name__)
 
@@ -404,7 +406,7 @@ class BodyCompositionService:
     def series(self, start: date, end: date) -> dict:
         """Weight and body fat % readings for local days ``start``..``end``, plus the target."""
         if end < start:
-            raise ValueError("end must be on or after start")
+            raise ValueError(END_BEFORE_START)
         metrics = ["weight", "total_body_water", *sorted(BodyComposition.FAT_METRICS)]
         series = BodyComposition.series(self.measurements.list_between(start, end, metrics))
         return {
@@ -448,7 +450,7 @@ class WorkoutService:
 
     def list(self, start: date, end: date) -> list[Row]:
         if end < start:
-            raise ValueError("end must be on or after start")
+            raise ValueError(END_BEFORE_START)
         return self.workouts.list_between(start, end)
 
     @staticmethod
@@ -527,7 +529,7 @@ class WorkoutService:
 
     def list_exercises(self, start: date, end: date) -> list[Row]:
         if end < start:
-            raise ValueError("end must be on or after start")
+            raise ValueError(END_BEFORE_START)
         return self.exercises.list_between(start, end)
 
     def update_exercise(self, entry_id: int, entry: ExerciseEntry) -> Row | None:
@@ -885,7 +887,7 @@ class WaterService:
         end = end or LocalClock.today()
         start = start or end - timedelta(days=self.DEFAULT_HISTORY_DAYS - 1)
         if end < start:
-            raise ValueError("end must be on or after start")
+            raise ValueError(END_BEFORE_START)
         goal = self.goal()
         totals = {row["drank_on"]: row for row in self.water.daily_totals(start, end)}
         days = []
