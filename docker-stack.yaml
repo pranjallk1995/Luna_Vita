@@ -1,0 +1,94 @@
+# Luna Vita as a Docker Swarm stack: what ./Luna_Sentia/luna.sh start deploys when Swarm is on.
+#
+# The page runs twice, a master (luna-vita-ui) and a backup (luna-vita-ui-backup): Sentia's proxy sends every
+# request to the master and falls over to the backup only while the master is down or being replaced, so
+# updating Vita never shows an error page.
+# The backend (luna-vita-mcp) runs once: it reads and writes your logs and calls Visia and Lexia; one keeps that simple. An update starts the new one first and
+# stops the old one when the new one is healthy (a few seconds of overlap), and rolls back if it never is.
+#
+# Ports are the proxy's (127.0.0.1:18506 for the page, 18006 for the MCP server): Swarm can only publish on
+# every interface, so the stack publishes none. docker-compose.yaml still serves ./luna.sh start --watch.
+
+x-update: &update
+  update_config:
+    order: start-first
+    failure_action: rollback
+    monitor: 30s
+  rollback_config:
+    order: start-first
+  restart_policy:
+    condition: any
+    delay: 5s
+
+x-ui: &ui
+  image: ghcr.io/pranjallk1995/luna-vita-ui:${LUNA_IMAGE_TAG:-v3.0.0}
+  working_dir: /workspace/ui
+  environment:
+    LUNA_SSO_INTERNAL_URL: ${LUNA_SSO_INTERNAL_URL:-http://luna-sentia-auth:8000}
+    LUNA_SSO_URL: ${LUNA_SSO_URL:-http://localhost:19001}
+    LUNALEXIA_UI_URL: ${LUNALEXIA_UI_URL:-http://localhost:18501}
+    LUNAVITA_ALLOWED_EMAILS: ${LUNAVITA_ALLOWED_EMAILS:-}
+    LUNAVITA_API_TOKEN: ${LUNAVITA_API_TOKEN:-lunavita-dev-token-for-localhost-only}
+    LUNAVITA_API_URL: http://luna-vita-mcp:8000
+    TZ: Asia/Kolkata
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8501/health', timeout=2)"]
+    interval: 10s
+    timeout: 5s
+    retries: 5
+    start_period: 10s
+
+services:
+  mcp:
+    image: ghcr.io/pranjallk1995/luna-vita-mcp:${LUNA_IMAGE_TAG:-v3.0.0}
+    working_dir: /workspace/mcp
+    environment:
+      DATABASE_URL: postgresql://lunavita:${POSTGRES_PASSWORD:-lunavita-dev}@luna-sentia-db:5432/lunavita
+      LUNA_SSO_INTERNAL_URL: ${LUNA_SSO_INTERNAL_URL:-http://luna-sentia-auth:8000}
+      LUNA_SSO_URL: ${LUNA_SSO_URL:-http://localhost:19001}
+      LUNALEXIA_API_TOKEN: ${LUNALEXIA_API_TOKEN:-lunalexia-dev-token-for-localhost-only}
+      LUNALEXIA_API_URL: ${LUNALEXIA_API_URL:-http://luna-lexia-mcp:8000}
+      LUNAVISIA_API_URL: ${LUNAVISIA_API_URL:-http://luna-visia-mcp:8000}
+      LUNAVISIA_COMPANION_TOKEN: ${LUNAVISIA_COMPANION_TOKEN:-lunavisia-companion-dev-token-for-localhost-only}
+      LUNAVITA_API_TOKEN: ${LUNAVITA_API_TOKEN:-lunavita-dev-token-for-localhost-only}
+      LUNAVITA_PLACEHOLDER_IMAGE_ID: ${LUNAVITA_PLACEHOLDER_IMAGE_ID:-858eafb0-73ad-4717-8095-8cef43c62d3c}
+      MCP_PUBLIC_URL: ${MCP_PUBLIC_URL:-http://localhost:18006}
+      TZ: Asia/Kolkata
+      UI_PUBLIC_URL: ${UI_PUBLIC_URL:-http://localhost:18506}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks:
+      sentia_network:
+        aliases: [luna-vita-mcp]
+    deploy:
+      replicas: 1
+      <<: *update
+
+  # The master: every request goes here while it is healthy.
+  ui:
+    <<: *ui
+    networks:
+      sentia_network:
+        aliases: [luna-vita-ui]
+    deploy:
+      replicas: 1
+      <<: *update
+
+  # The backup: the same page, serving only while the master is down or being replaced.
+  ui-backup:
+    <<: *ui
+    networks:
+      sentia_network:
+        aliases: [luna-vita-ui-backup]
+    deploy:
+      replicas: 1
+      <<: *update
+
+networks:
+  sentia_network:
+    external: true
+    name: luna_sentia_network
