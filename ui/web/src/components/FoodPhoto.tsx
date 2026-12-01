@@ -37,7 +37,7 @@ export function AddFoodImage({ source, name, settings, className }: { source?: s
         <span className="vt-photo-add-mark">{busy ? <span className="lv-busy-dot" /> : <ImagePlus size={16} />}</span>
       </button>
       <input ref={input} type="file" hidden accept={settings.photo_upload_types.map((type) => `.${type}`).join(",")}
-        onChange={(event) => { store(event.target.files?.[0]); event.target.value = ""; }} />
+        onChange={(event) => { void store(event.target.files?.[0]); event.target.value = ""; }} />
     </>
   );
 }

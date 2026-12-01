@@ -78,7 +78,7 @@ export function PdfPages({ source, title }: { source: string; title: string }) {
   useEffect(() => {
     let live = true;
     let opened: PDFDocumentProxy | null = null;
-    (async () => {
+    void (async () => {
       try {
         const response = await fetch(source, { credentials: "same-origin" });
         if (!response.ok) throw new Error(response.status === 404 ? "This report's PDF was not found in Luna Lexia." : `The PDF could not be loaded (HTTP ${response.status}).`);
