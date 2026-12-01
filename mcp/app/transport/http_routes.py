@@ -1,7 +1,9 @@
 """REST routes used by the Luna Vita Streamlit dashboard."""
 
+import inspect
+
 import re
-from collections.abc import Awaitable, Callable
+from collections.abc import Callable
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
@@ -30,7 +32,15 @@ from app.core.models import (
 from app.integrations.lexia import LexiaUnavailableError
 from app.services.application import LunaVitaService
 
-Handler = Callable[[Request], Awaitable[Any]]
+
+async def answer(handler, request):
+    """A route's answer: a plain handler runs on the event loop as it is, a coroutine handler is awaited."""
+    result = handler(request)
+    return await result if inspect.isawaitable(result) else result
+
+
+# A route handler: a plain function, or a coroutine function when it awaits something.
+Handler = Callable[[Request], Any]
 NO_CONTENT = 204
 
 
@@ -116,7 +126,7 @@ class LunaVitaHTTPRoutes:
 
         async def endpoint(request: Request) -> Response:
             try:
-                return self.response(await handler(request), status)
+                return self.response(await answer(handler, request), status)
             except Exception as error:
                 return self.error(error)
 
@@ -131,19 +141,19 @@ class LunaVitaHTTPRoutes:
         """Favicon and PNG icons for MCP connector clients that fetch them by URL."""
         branding = self.branding
 
-        async def favicon(request: Request):
+        def favicon(request: Request):
             return FileResponse(
                 branding.favicon_path(), media_type="image/x-icon", headers=self.ICON_HEADERS
             )
 
-        async def icon(request: Request):
+        def icon(request: Request):
             return FileResponse(
                 branding.icon_path(request.path_params["name"]),
                 media_type="image/png",
                 headers=self.ICON_HEADERS,
             )
 
-        async def home(request: Request):
+        def home(request: Request):
             return HTMLResponse(branding.home_page(), headers=self.ICON_HEADERS)
 
         self.route("GET", "/", home)
@@ -160,7 +170,7 @@ class LunaVitaHTTPRoutes:
         self._register_water()
         self._register_health_reports()
 
-    async def health(self, request: Request) -> dict:
+    def health(self, request: Request) -> dict:
         return {"status": "ok", "service": "luna-vita"}
 
     def _register_food(self) -> None:
@@ -170,7 +180,7 @@ class LunaVitaHTTPRoutes:
         async def create(request: Request):
             return food.record(await self.payload(request, FoodEntryCreate))
 
-        async def read(request: Request):
+        def read(request: Request):
             return food.list(
                 self.query_date(request, "start"),
                 self.query_date(request, "end"),
@@ -181,7 +191,7 @@ class LunaVitaHTTPRoutes:
             entry = await self.payload(request, FoodEntryCreate)
             return self.found(food.update(self.path_id(request), entry), missing)
 
-        async def delete(request: Request):
+        def delete(request: Request):
             self.found(food.remove(self.path_id(request)), missing)
 
         async def store_image(request: Request):
@@ -213,12 +223,12 @@ class LunaVitaHTTPRoutes:
             batch = await self.payload(request, HealthMeasurementBatchCreate)
             return measurements.record_many(batch.measurements)
 
-        async def read(request: Request):
+        def read(request: Request):
             return measurements.list(
                 request.query_params.get("metric"), self.bounded_limit(request)
             )
 
-        async def body_composition(request: Request):
+        def body_composition(request: Request):
             return self.service.body.series(
                 date.fromisoformat(request.query_params.get("start", "")),
                 date.fromisoformat(request.query_params.get("end", "")),
@@ -228,7 +238,7 @@ class LunaVitaHTTPRoutes:
             entry = await self.payload(request, HealthMeasurementCreate)
             return self.found(measurements.update(self.path_id(request), entry), missing)
 
-        async def delete(request: Request):
+        def delete(request: Request):
             self.found(measurements.remove(self.path_id(request)), missing)
 
         self.route("POST", "/api/measurements", create, 201)
@@ -241,34 +251,34 @@ class LunaVitaHTTPRoutes:
     def _register_days(self) -> None:
         service = self.service
 
-        async def food_analysis(request: Request):
+        def food_analysis(request: Request):
             return service.analysis.analyze(
                 self.query_date(request, "start"), self.query_date(request, "end")
             )
 
-        async def displayed_analysis(request: Request):
+        def displayed_analysis(request: Request):
             return service.analysis.analyze_displayed(self.query_date(request, "day"))
 
         async def set_range(request: Request):
             return service.analysis.set_range(await self.payload(request, AnalysisRange))
 
-        async def reset_range(request: Request):
+        def reset_range(request: Request):
             return service.analysis.reset_range()
 
-        async def recommendations(request: Request):
+        def recommendations(request: Request):
             return service.profile.get()
 
-        async def summary(request: Request):
+        def summary(request: Request):
             return service.food.totals(self.path_day(request))
 
-        async def read_day(request: Request):
+        def read_day(request: Request):
             return service.days.get(self.path_day(request))
 
         async def save_day(request: Request):
             entry = await self.payload(request, DailyLogUpsert)
             return service.days.save(self.path_day(request), entry)
 
-        async def daily_report(request: Request):
+        def daily_report(request: Request):
             day = self.path_day(request)
             filename = service.reports.filename(day)
             return Response(
@@ -290,16 +300,16 @@ class LunaVitaHTTPRoutes:
     def _register_water(self) -> None:
         water = self.service.water
 
-        async def read_day(request: Request):
+        def read_day(request: Request):
             return water.day(self.path_day(request))
 
-        async def history(request: Request):
+        def history(request: Request):
             return water.history(self.query_date(request, "start"), self.query_date(request, "end"))
 
         async def create(request: Request):
             return water.record(await self.payload(request, WaterEntryCreate))
 
-        async def delete(request: Request):
+        def delete(request: Request):
             self.found(water.remove(self.path_id(request)), "Water entry not found")
 
         async def set_goal(request: Request):
@@ -352,7 +362,7 @@ class LunaVitaHTTPRoutes:
     def _register_workouts(self) -> None:
         workouts = self.service.workouts
 
-        async def read(request: Request):
+        def read(request: Request):
             return workouts.list(
                 date.fromisoformat(request.query_params.get("start", "")),
                 date.fromisoformat(request.query_params.get("end", "")),
@@ -362,19 +372,19 @@ class LunaVitaHTTPRoutes:
             entry = await self.payload(request, WorkoutRecord)
             return workouts.record(self.path_day(request), entry)
 
-        async def delete(request: Request):
+        def delete(request: Request):
             self.found(workouts.remove(self.path_day(request)), "Workout record not found")
 
         async def record_batch(request: Request):
             return workouts.record_many(await self.payload(request, WorkoutBatch))
 
-        async def summary(request: Request):
+        def summary(request: Request):
             return workouts.summary(
                 date.fromisoformat(request.query_params.get("start", "")),
                 date.fromisoformat(request.query_params.get("end", "")),
             )
 
-        async def read_exercises(request: Request):
+        def read_exercises(request: Request):
             return workouts.list_exercises(
                 date.fromisoformat(request.query_params.get("start", "")),
                 date.fromisoformat(request.query_params.get("end", "")),
@@ -389,7 +399,7 @@ class LunaVitaHTTPRoutes:
                 workouts.update_exercise(self.path_id(request), entry), "Exercise not found"
             )
 
-        async def delete_exercise(request: Request):
+        def delete_exercise(request: Request):
             self.found(workouts.remove_exercise(self.path_id(request)), "Exercise not found")
 
         self.route("GET", "/api/workouts/exercises", read_exercises)
