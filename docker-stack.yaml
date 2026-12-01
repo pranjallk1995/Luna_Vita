@@ -21,7 +21,7 @@ x-update: &update
     delay: 5s
 
 x-ui: &ui
-  image: ghcr.io/pranjallk1995/luna-vita-ui:${LUNA_IMAGE_TAG:-v3.0.0}
+  image: ghcr.io/pranjallk1995/luna-vita-ui:${LUNA_IMAGE_TAG:-v3.0.1}
   working_dir: /workspace/ui
   environment:
     LUNA_SSO_INTERNAL_URL: ${LUNA_SSO_INTERNAL_URL:-http://luna-sentia-auth:8000}
@@ -40,7 +40,7 @@ x-ui: &ui
 
 services:
   mcp:
-    image: ghcr.io/pranjallk1995/luna-vita-mcp:${LUNA_IMAGE_TAG:-v3.0.0}
+    image: ghcr.io/pranjallk1995/luna-vita-mcp:${LUNA_IMAGE_TAG:-v3.0.1}
     working_dir: /workspace/mcp
     environment:
       DATABASE_URL: postgresql://lunavita:${POSTGRES_PASSWORD:-lunavita-dev}@luna-sentia-db:5432/lunavita
