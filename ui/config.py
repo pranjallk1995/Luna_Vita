@@ -26,7 +26,9 @@ class SSOConfig:
     def from_env(cls) -> "SSOConfig":
         public_url = os.getenv("LUNA_SSO_URL", "").strip().rstrip("/")
         if not public_url:
-            raise RuntimeError("LUNA_SSO_URL must be the public address of Luna Sentia's auth service.")
+            raise RuntimeError(
+                "LUNA_SSO_URL must be the public address of Luna Sentia's auth service."
+            )
         internal_url = os.getenv("LUNA_SSO_INTERNAL_URL", "").strip().rstrip("/")
         return cls(public_url=public_url, internal_url=internal_url or cls.internal_url)
 
@@ -60,7 +62,9 @@ class UIConfig:
     MAX_FOOD_ROWS: ClassVar[int] = 500
     MAX_MEASUREMENT_ROWS: ClassVar[int] = 500
     # Where the "Add one in Luna Lexia" link of the Health reports page goes.
-    LEXIA_UI_URL: ClassVar[str] = os.getenv("LUNALEXIA_UI_URL", "http://localhost:18501").strip().rstrip("/")
+    LEXIA_UI_URL: ClassVar[str] = (
+        os.getenv("LUNALEXIA_UI_URL", "http://localhost:18501").strip().rstrip("/")
+    )
     # Hashed bundles never change under the same name.
     IMMUTABLE_CACHE_CONTROL: ClassVar[str] = "private, max-age=31536000, immutable"
     CONTENT_SECURITY_POLICY: ClassVar[str] = (
@@ -85,7 +89,9 @@ class UIConfig:
             raise RuntimeError("LUNAVITA_API_URL must be a valid HTTP(S) URL.")
         api_token = os.getenv("LUNAVITA_API_TOKEN", "").strip()
         if len(api_token) < 32:
-            raise RuntimeError("LUNAVITA_API_TOKEN must contain at least 32 characters.")
+            raise RuntimeError(
+                "LUNAVITA_API_TOKEN must contain at least 32 characters."
+            )
         allowed_emails = frozenset(
             email.strip().casefold()
             for email in os.getenv("LUNAVITA_ALLOWED_EMAILS", "").split(",")
@@ -96,5 +102,7 @@ class UIConfig:
             api_token=api_token,
             allowed_emails=allowed_emails,
             sso=SSOConfig.from_env(),
-            visia_api_url=os.getenv("LUNAVISIA_INTERNAL_URL", cls.visia_api_url).rstrip("/"),
+            visia_api_url=os.getenv("LUNAVISIA_INTERNAL_URL", cls.visia_api_url).rstrip(
+                "/"
+            ),
         )
