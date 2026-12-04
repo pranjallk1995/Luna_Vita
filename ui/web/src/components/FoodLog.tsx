@@ -13,12 +13,12 @@ import { useToast } from "./Toasts";
 import { focusOnMount } from "../focus";
 
 const NUTRITION_INPUTS = [
-  ["calories", "Calories kcal", "1"],
-  ["protein_g", "Protein g", "0.5"],
-  ["carbs_g", "Carbs g", "0.5"],
-  ["fat_g", "Fat g", "0.5"],
-  ["natural_sugar_g", "Natural sugar g", "0.5"],
-  ["added_sugar_g", "Added sugar g", "0.5"],
+  ["calories", "Calories kcal", "any"],
+  ["protein_g", "Protein g", "any"],
+  ["carbs_g", "Carbs g", "any"],
+  ["fat_g", "Fat g", "any"],
+  ["natural_sugar_g", "Natural sugar g", "any"],
+  ["added_sugar_g", "Added sugar g", "any"],
 ] as const;
 
 /** How far back the Add dialog looks for foods to offer again. */
