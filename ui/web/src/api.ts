@@ -71,6 +71,9 @@ export type WaterDay = { date: string; goal_ml: number; total_ml: number; remain
 
 export type Totals = Record<string, number>;
 
+export type DrawingAvailability = { available: boolean; reason: string };
+export type Drawing = { id: string; subject: string; status: string; error: string; seconds: number };
+
 export type AnalysisFood = {
   name: string;
   count: number;
@@ -140,6 +143,15 @@ export const useWater = (day: string) =>
 export const useFoodPlaceholder = () =>
   useQuery({ queryKey: ["food-placeholder"], queryFn: () => request<{ image_url: string | null }>("/api/food-images/placeholder"), staleTime: Infinity });
 
+/** Whether Luna Sentia's image model can draw a food's picture now, and if not, why. */
+export const useDrawingAvailability = (enabled: boolean) =>
+  useQuery({
+    queryKey: ["drawing-availability"],
+    queryFn: () => request<DrawingAvailability>("/api/food-images/drawings"),
+    enabled,
+    staleTime: 30_000,
+  });
+
 /** Lab reports read live from Luna Lexia; a 503 means Lexia is off or away. */
 export const useHealthReports = () =>
   useQuery({ queryKey: ["health-reports"], queryFn: () => request<HealthReports>("/api/health-reports"), retry: 1, staleTime: 60_000 });
@@ -168,6 +180,8 @@ export const vita = {
   /** Store a photo in Luna Visia as this food's image, shown on all its entries. */
   addFoodImage: (food_name: string, dataUrl: string) =>
     post("/api/food-images", { food_name, content_base64: dataUrl.slice(dataUrl.indexOf(",") + 1) }),
+  drawFoodImage: (food_name: string, details: string) => post<Drawing>("/api/food-images/drawings", { food_name, details }),
+  foodImageDrawing: (id: string) => request<Drawing>(`/api/food-images/drawings/${id}`),
 };
 
 /** Run a change, then refresh everything it may affect; a refusal becomes a toast, and the result says which. */

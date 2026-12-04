@@ -201,12 +201,31 @@ class LunaVitaHTTPRoutes:
             source = {"content_base64": payload.get("content_base64")}
             return await anyio.to_thread.run_sync(food.update_image, payload["food_name"], source)
 
+        async def drawing_availability(request: Request):
+            return await anyio.to_thread.run_sync(food.drawing_availability)
+
+        async def draw_image(request: Request):
+            payload = await request.json()
+            if not isinstance(payload, dict) or not isinstance(payload.get("food_name"), str):
+                raise ValueError("Send the food_name, and optionally details describing the dish.")
+            details = payload.get("details") or ""
+            if not isinstance(details, str):
+                raise ValueError("details must be text.")
+            return await anyio.to_thread.run_sync(food.draw_image, payload["food_name"], details)
+
+        def drawing(request: Request):
+            return food.drawing(request.path_params["drawing_id"])
+
         async def placeholder(request: Request):
             return {"image_url": await anyio.to_thread.run_sync(food.placeholder)}
 
         # The UI's "Add image": stored in Luna Visia, then shown on every entry of the food.
         self.route("POST", "/api/food-images", store_image, 201)
         self.route("GET", "/api/food-images/placeholder", placeholder)
+        # The UI's "Draw it": Luna Sentia's image model draws the food in the background, then it is stored as above.
+        self.route("GET", "/api/food-images/drawings", drawing_availability)
+        self.route("POST", "/api/food-images/drawings", draw_image, 202)
+        self.route("GET", "/api/food-images/drawings/{drawing_id}", drawing)
         self.route("POST", "/api/food", create, 201)
         self.route("GET", "/api/food", read)
         self.route("PUT", "/api/food/{entry_id}", replace)

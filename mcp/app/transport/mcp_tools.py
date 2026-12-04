@@ -53,9 +53,10 @@ SERVER_INSTRUCTIONS = (
     "an appetizing, realistic photo of the dish, plated, with no text, landscape "
     "with a 3:2 aspect ratio (4.5 x 3, e.g. 1536x1024). Pass it to update_food_image, "
     "which stores it in Luna Visia and shows it on every entry of that food. For "
-    "several foods, generate one image per food. If your turn ends before an image "
-    "is set, finish it with update_food_image on the user's next message, without "
-    "logging the food again."
+    "several foods, generate one image per food. If you cannot generate images, call "
+    "draw_food_image instead: Luna's own image model draws the dish on this machine. "
+    "If your turn ends before an image is set, finish it with update_food_image on the "
+    "user's next message, without logging the food again."
 )
 
 
@@ -379,7 +380,8 @@ class LunaVitaMCPTools:
             - file: the image you generated or the user attached (ChatGPT supplies it).
             - image_url: a public HTTPS image URL, or an image data URL.
             - content_base64: Base64 image bytes; only practical for small images.
-            If you cannot generate images, search Luna Visia instead (with
+            If you cannot generate images, call draw_food_image to have Luna's own
+            image model draw it, or search Luna Visia instead (with
             exclude_tags=["luna vibia", "cover art"]: Luna Vibia covers carry song
             titles and are refused) and pass the public_url it returns as
             image_url. Retrying with the same image is safe. For many foods at
@@ -412,6 +414,26 @@ class LunaVitaMCPTools:
             """
             pairs = [(image.food_name, image.image_url) for image in images]
             return await anyio.to_thread.run_sync(food.update_images, pairs)
+
+        @server.tool()
+        async def draw_food_image(food_name: str, details: str = "") -> dict[str, Any]:
+            """Have Luna's own image model (on Luna Sentia, this machine's GPU) draw a food's image.
+
+            Use it when the user asks for a food's image to be drawn locally, or when
+            a food needs an image and you cannot generate images yourself. details
+            optionally describes the dish ("with raita, on a steel plate"). It draws
+            in the background, in one to four minutes; once drawn, the image is stored
+            in Luna Visia and shown on every entry of the food, as update_food_image
+            does. Tell the user it is being drawn; get_food_image_drawing says how it
+            is going. Asking again while one is drawing returns that drawing.
+            """
+            return await anyio.to_thread.run_sync(food.draw_image, food_name, details)
+
+        @server.tool()
+        def get_food_image_drawing(drawing_id: str) -> dict[str, Any]:
+            """How a draw_food_image drawing is going: queued, reading, drawing, storing,
+            done (with the stored image under result) or failed (with error)."""
+            return food.drawing(drawing_id)
 
         @server.tool()
         def search_food_images(

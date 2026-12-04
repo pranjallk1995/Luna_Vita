@@ -216,6 +216,23 @@ class FakeFoodImages:
         return self.rows.pop(food_key, None) is not None
 
 
+class FakeDrawings:
+    """LocalDrawings that remember what they were asked to draw instead of drawing it."""
+
+    def __init__(self) -> None:
+        self.started: list[tuple[str, str, Any, float]] = []
+
+    def availability(self) -> dict[str, Any]:
+        return {"available": True, "reason": ""}
+
+    def start(self, subject: str, prompt: str, keep: Any, aspect: float = 1.0) -> dict[str, Any]:
+        self.started.append((subject, prompt, keep, aspect))
+        return {"id": "d1", "subject": subject, "status": "queued"}
+
+    def get(self, drawing_id: str) -> dict[str, Any] | None:
+        return None
+
+
 class FoodImageTests(unittest.TestCase):
     """One image per food: stored in Visia, shown on all its entries, and on new ones."""
 
@@ -251,6 +268,27 @@ class FoodImageTests(unittest.TestCase):
         for source in ({}, {"image_url": "https://x.test/a.png", "content_base64": "AAAA"}):
             with self.subTest(source), self.assertRaisesRegex(ValueError, "exactly one"):
                 self.service.update_image("Paratha", source)
+
+    def test_a_drawn_picture_is_stored_like_a_generated_one(self) -> None:
+        drawings = FakeDrawings()
+        service = FoodService(self.repository, self.catalog, self.aliases, self.images, drawings)
+        started = service.draw_image("szechuan fried rice", "with chilli oil")
+        subject, prompt, keep, aspect = drawings.started[0]
+        self.assertEqual((started["status"], subject, aspect), ("queued", "Schezuan Rice", 1.5))
+        self.assertIn("Schezuan Rice (with chilli oil)", prompt)
+        self.assertIn("No text", prompt)
+        result = keep(b"png")
+        self.assertEqual(self.catalog.stored[0][2], {"content_base64": "cG5n"})
+        self.assertEqual(result["food_name"], "Schezuan Rice")
+
+    def test_a_drawing_needs_a_name_and_short_details(self) -> None:
+        service = FoodService(self.repository, self.catalog, self.aliases, self.images, FakeDrawings())
+        with self.assertRaisesRegex(ValueError, "letters or digits"):
+            service.draw_image("  !  ")
+        with self.assertRaisesRegex(ValueError, "300"):
+            service.draw_image("Paratha", "x" * 301)
+        with self.assertRaises(NotFoundError):
+            service.drawing("missing")
 
     def test_nothing_is_linked_when_visia_cannot_store(self) -> None:
         catalog = FakeImageCatalog(store_error=VisiaUnavailableError("down"))

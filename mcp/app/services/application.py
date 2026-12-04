@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import logging
 from collections import Counter
 from datetime import date, timedelta
@@ -18,6 +19,7 @@ from app.services.averages import RunningAverages
 from app.services.body_composition import BodyComposition
 from app.core.clock import LocalClock
 from app.core.errors import NotFoundError
+from app.integrations.local_images import NO_TEXT, LocalDrawings, LocalImageModel
 from app.core.models import (
     AnalysisRange,
     BodyProfileUpdate,
@@ -126,13 +128,14 @@ class FoodService:
         "'{name}' has no image in Luna Visia yet. Tell the user it is logged, then "
         f"generate {IMAGE_STYLE}, and pass it to update_food_image; it is stored in "
         "Luna Visia and shown on every '{name}' entry. If you cannot generate images, "
-        "the entry keeps the Luna Vita food placeholder."
+        "call draw_food_image: Luna's own image model draws it in a few minutes."
     )
     BULK_IMAGE_HINT = (
         "These foods have no image in Luna Visia yet: {names}. Tell the user they are "
         f"logged, then generate {IMAGE_STYLE} for each, and pass each to "
         "update_food_image; they are stored in Luna Visia and shown on every entry of "
-        "that food. If you cannot generate images, the entries keep the Luna Vita food placeholder."
+        "that food. If you cannot generate images, call draw_food_image for each: Luna's own "
+        "image model draws them in a few minutes each."
     )
 
     def __init__(
@@ -141,11 +144,13 @@ class FoodService:
         images: VisiaImageCatalog,
         aliases: FoodAliasRepository,
         food_images: FoodImageRepository,
+        drawings: LocalDrawings | None = None,
     ) -> None:
         self.food = food
         self.images = images
         self.aliases = aliases
         self.food_images = food_images
+        self.drawings = drawings or LocalDrawings(LocalImageModel(""))
 
     def with_canonical_name(self, entry: FoodEntryCreate) -> FoodEntryCreate:
         name = food_catalog(self.food, self.aliases).canonical(entry.food_name)
@@ -279,6 +284,42 @@ class FoodService:
             "entries_updated": self.food.set_image_for_names(spellings, image["public_url"]),
             "message": f"Every '{name}' entry, and every one logged from now on, shows this image.",
         }
+
+    # A food picture drawn by Luna Sentia's image model: the food tiles are 3:2.
+    DRAWING_ASPECT = 1.5
+    DETAILS_MAX_LENGTH = 300
+
+    def drawing_prompt(self, name: str, details: str = "") -> str:
+        dish = f"{name} ({details.strip()})" if details.strip() else name
+        return (
+            f"An appetizing, realistic food photograph of {dish}, plated and served, seen from a slight angle "
+            "in soft natural light, the dish filling the middle of the frame on a simple table. Landscape 3:2. "
+            f"No people. {NO_TEXT}"
+        )
+
+    def drawing_availability(self) -> dict[str, Any]:
+        return self.drawings.availability()
+
+    def draw_image(self, food_name: str, details: str = "") -> dict[str, Any]:
+        """Have Luna Sentia's image model draw the food in the background; it is stored and shown as
+        update_image does once drawn. Returns the drawing, whose status says how it is going."""
+        catalog = food_catalog(self.food, self.aliases)
+        name = catalog.canonical(food_name)
+        if not catalog.key(food_name):
+            raise ValueError("food_name must contain letters or digits.")
+        if len(details) > self.DETAILS_MAX_LENGTH:
+            raise ValueError(f"Describe the dish in at most {self.DETAILS_MAX_LENGTH} characters.")
+
+        def keep(picture: bytes) -> dict[str, Any]:
+            return self.update_image(name, {"content_base64": base64.b64encode(picture).decode("ascii")})
+
+        return self.drawings.start(name, self.drawing_prompt(name, details), keep, self.DRAWING_ASPECT)
+
+    def drawing(self, drawing_id: str) -> dict[str, Any]:
+        found = self.drawings.get(drawing_id)
+        if found is None:
+            raise NotFoundError("No such drawing; it may have finished more than a while ago.")
+        return found
 
     BATCH_MAX_FOODS = 50
     IMAGE_KINDS = ("any", "own", "none")

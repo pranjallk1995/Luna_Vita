@@ -45,6 +45,8 @@ class AppConfig:
     port: int = 8000
     # Public HTTPS origin of this MCP server, used for icon URLs ("" = embedded icons only).
     mcp_public_url: str = ""
+    # Luna Sentia's image model, which draws food pictures on this machine ("" = off).
+    imagegen_url: str = "http://luna-sentia-imagegen:8000"
 
     @classmethod
     def from_env(cls) -> "AppConfig":
@@ -87,7 +89,15 @@ class AppConfig:
                 not (parsed_public_url.scheme == "https" or local) or not parsed_public_url.netloc,
                 "MCP_PUBLIC_URL must be an HTTPS URL, or HTTP on localhost.",
             )
+        imagegen_url = os.getenv("SENTIA_IMAGEGEN_URL", cls.imagegen_url).strip().rstrip("/")
+        if imagegen_url:
+            parsed_imagegen = urlparse(imagegen_url)
+            refuse(
+                parsed_imagegen.scheme not in {"http", "https"} or not parsed_imagegen.netloc,
+                "SENTIA_IMAGEGEN_URL must be a valid HTTP(S) URL, or empty to turn local pictures off.",
+            )
         return cls(
+            imagegen_url=imagegen_url,
             mcp_public_url=mcp_public_url,
             database_url=database_url,
             api_token=api_token,

@@ -1158,6 +1158,8 @@ a {
 .vt-photo-add:hover, .vt-photo-add:focus-visible { border-color: var(--lv-text); }
 .vt-photo-add:hover img { opacity: 0.55; }
 .vt-photo-add[aria-busy="true"] { cursor: progress; }
+.vt-draw-form { padding-top: 0.75rem; border-top: 1px solid var(--lv-border); }
+.vt-draw-note { margin: 0; color: var(--lv-muted); font-size: var(--luna-text-small); }
 
 /* Phones: the tabs move to a bar along the bottom, within thumb reach; see UI_STYLE_GUIDE.md, Phone layout */
 @media (max-width: 700px) {

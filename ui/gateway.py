@@ -25,6 +25,7 @@ from sso import CURRENT_USER, LunaSingleSignOn, send_user
 
 ID = r"\d+"
 DAY = r"\d{4}-\d{2}-\d{2}"
+DRAWING = r"[0-9a-f]{32}"
 UUID = r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
 # The backend routes the browser app may reach, as (method, path pattern).
 PROXIED_ROUTES = tuple(
@@ -57,6 +58,9 @@ PROXIED_ROUTES = tuple(
         ("GET", rf"/api/reports/daily/{DAY}"),
         ("POST", r"/api/food-images"),
         ("GET", r"/api/food-images/placeholder"),
+        ("GET", r"/api/food-images/drawings"),
+        ("POST", r"/api/food-images/drawings"),
+        ("GET", rf"/api/food-images/drawings/{DRAWING}"),
         ("GET", r"/api/health-reports"),
         ("GET", r"/api/health-reports/trend"),
         ("GET", rf"/api/health-reports/{UUID}/file"),

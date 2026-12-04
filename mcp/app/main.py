@@ -34,6 +34,7 @@ from app.services.application import (
 )
 from app.services.averages import RunningAverages
 from app.integrations.lexia import LexiaHealthReports
+from app.integrations.local_images import LocalDrawings, LocalImageModel
 from app.integrations.visia import VisiaImageCatalog
 from app.services.health_reports import HealthReportService
 
@@ -74,7 +75,7 @@ class LunaVitaApplication:
             self.config.visia_api_url,
             self.config.placeholder_image_id,
             companion_token=self.config.visia_companion_token,
-        ), aliases, food_images)
+        ), aliases, food_images, LocalDrawings(LocalImageModel(self.config.imagegen_url)))
         measurement_entries = MeasurementRepository(self.database)
         recommendations = RecommendationRepository(self.database)
         measurements = MeasurementService(measurement_entries)
