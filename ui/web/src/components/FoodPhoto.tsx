@@ -78,7 +78,10 @@ export function AddFoodImage({ source, name, settings, className }: { source?: s
 
   const working = busy || drawing !== null;
   const label = drawing ? `Luna is ${drawingStage(drawing.status)} the picture of ${name}` : `Add an image of ${name}`;
-  const check = availability.data;
+  // A check that failed (an older backend without drawings, or one that is restarting) says so, not "Checking" forever.
+  const check = availability.isError
+    ? { available: false, reason: "Luna could not check its image model; reload the page, or try again in a minute." }
+    : availability.data;
 
   return (
     <>
