@@ -7,6 +7,7 @@ import { EnergySplit, FoodLog } from "./components/FoodLog";
 import { Brand, ForbiddenPage, SignInPage, UnreachablePage } from "./components/Gate";
 import { HealthReports } from "./components/HealthReports";
 import { Measurements } from "./components/Measurements";
+import { Medicines } from "./components/Medicines";
 import { Monthly } from "./components/Monthly";
 import { DayHeading, Summary } from "./components/Summary";
 import { Water } from "./components/Water";
@@ -20,7 +21,7 @@ type Period = (typeof PERIODS)[number];
 const NAV: { id: Period; label: string; icon: LucideIcon }[] = [
   { id: "daily", label: "Daily Tracking", icon: CalendarDays },
   { id: "monthly", label: "Monthly Tracking", icon: CalendarRange },
-  { id: "health", label: "Health Reports", icon: FlaskConical },
+  { id: "health", label: "Health", icon: FlaskConical },
 ];
 
 function Workspace({ logoutUrl, settings }: { logoutUrl: string; settings: Settings }) {
@@ -108,7 +109,10 @@ function Workspace({ logoutUrl, settings }: { logoutUrl: string; settings: Setti
       ) : period === "monthly" ? (
         <Monthly day={day} settings={settings} />
       ) : (
-        <HealthReports settings={settings} />
+        <>
+          <Medicines settings={settings} />
+          <HealthReports settings={settings} />
+        </>
       )}
       <footer className="lv-footer">Luna Vita{settings.version && ` · v${settings.version}`}</footer>
     </main>

@@ -26,6 +26,7 @@ from app.core.models import (
     FoodVerdictUpsert,
     HealthMeasurementCreate,
     MeasurementBulkUpdate,
+    MedicineCreate,
     WaterEntryCreate,
     WaterGoalUpdate,
     WorkoutBatch,
@@ -143,6 +144,7 @@ class LunaVitaMCPTools:
         self._register_water_tools()
         self._register_average_tools()
         self._register_health_report_tools()
+        self._register_medicine_tools()
 
     @staticmethod
     def optional_date(value: str | None) -> date | None:
@@ -1200,3 +1202,55 @@ class LunaVitaMCPTools:
             printed have no document_id.
             """
             return reports.trend(test_name)
+
+    def _register_medicine_tools(self) -> None:
+        server, medicines = self.server, self.service.medicines
+        if medicines is None:
+            return
+
+        @server.tool()
+        def list_medicines() -> dict[str, Any]:
+            """List the medicines the user tracks, and every medicine prescribed in their consultations in Luna Lexia.
+
+            tracked: id, name, strength, form, timing (e.g. "at bed time"), dose_schedule (morning-noon-evening-night,
+            e.g. "0-0-0-1"), remind_at (HH:MM, 22:00 unless changed), start_date, end_date (null: until the doctor's
+            review), prescribed_by, and active (false: no longer tracked; its log is kept). prescribed: each medicine
+            from a prescription, with source_key (pass it to track_prescribed_medicine), tracked_id (its id when
+            tracked), and ended (its course is over). lexia_error says why prescriptions are missing, if they are.
+            """
+            return medicines.overview(LocalClock.today())
+
+        @server.tool()
+        def track_prescribed_medicine(source_key: str) -> dict[str, Any]:
+            """Start tracking a medicine prescribed in Luna Lexia, by its source_key from list_medicines.
+
+            The Health tab's medicine calendar then shows it, and it can be logged each day as taken or missed.
+            Tracking one that was tracked before tracks it again, with its log.
+            """
+            prescribed = next((item for item in medicines.overview(LocalClock.today())["prescribed"]
+                               if item["source_key"] == source_key), None)
+            if prescribed is None:
+                raise ValueError(f"No prescribed medicine has source_key {source_key!r}; call list_medicines.")
+            fields = {key: prescribed[key] for key in MedicineCreate.model_fields if key in prescribed}
+            return medicines.track(MedicineCreate.model_validate(fields))
+
+        @server.tool()
+        def get_medicines_due(day: str | None = None) -> dict[str, Any]:
+            """The tracked medicines to take on a YYYY-MM-DD day (default today, Asia/Kolkata), and whether they were.
+
+            Each has id, name, strength, form, timing, remind_at (HH:MM, when it is due), and taken: true (taken),
+            false (missed), or null (not logged yet). A medicine is due between its start_date and end_date.
+            time is the time now (HH:MM, Asia/Kolkata): a dose whose remind_at has passed and is not taken is late.
+            """
+            now = LocalClock.now()
+            return {**medicines.due(self.optional_date(day) or now.date()), "time": now.strftime("%H:%M")}
+
+        @server.tool()
+        def log_medicine_dose(medicine: str, taken: bool = True, day: str | None = None) -> dict[str, Any]:
+            """Log a tracked medicine's dose on a YYYY-MM-DD day (default today, Asia/Kolkata) as taken or missed.
+
+            medicine is its id or name from list_medicines (part of the name is enough, e.g. "atorvastatin").
+            taken is false when the dose was missed. Logging the day again replaces it.
+            """
+            row = medicines.find(medicine)
+            return {"medicine": row["name"], **medicines.log(row["id"], self.optional_date(day) or LocalClock.today(), taken)}

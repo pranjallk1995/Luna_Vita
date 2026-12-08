@@ -135,6 +135,23 @@ class ProxyTests(GatewayTestCase):
         self.assertEqual(self.client.get("/api/health-reports/not-an-id/file").status_code, 404)
         self.assertEqual(self.client.get("/auth/session").json()["settings"]["lexia_ui_url"], UIConfig.LEXIA_UI_URL)
 
+    def test_medicines_and_their_doses_are_forwarded(self):
+        self.sign_in()
+        for method, path, status in (
+            ("GET", "/api/medicines", 200),
+            ("POST", "/api/medicines", 200),
+            ("PUT", "/api/medicines/3", 200),
+            ("GET", "/api/medicines/doses?start=2026-12-01&end=2026-12-31", 200),
+            ("PUT", "/api/medicines/3/doses/2026-12-08", 200),
+            ("DELETE", "/api/medicines/3/doses/2026-12-08", 204),
+        ):
+            response = self.client.request(method, path, json={} if method in ("POST", "PUT") else None)
+            self.assertEqual(response.status_code, status, (method, path))
+            self.assertEqual((self.backend_requests[-1].method, self.backend_requests[-1].url.path), (method, path.split("?")[0]))
+        # What is due is for the apps (Socia's reminder), not the page.
+        self.assertEqual(self.client.get("/api/medicines/due").status_code, 404)
+        self.assertEqual(self.client.delete("/api/medicines/3").status_code, 404)
+
     def test_routes_the_ui_does_not_use_are_not_forwarded(self):
         self.sign_in()
         for method, path in (

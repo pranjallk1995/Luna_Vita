@@ -331,15 +331,18 @@ export function FoodLog({ day, settings, onDirtyChange }: { day: string; setting
       <SectionHead title="Food log" id="food-log-title">
         <div className="vt-section-actions">
           {rows.length > 1 && (
-            <select className="lv-select vt-sort" value={sort} aria-label="Sort the food log" title="Sort the food log" onChange={(event) => setSort(event.target.value as FoodSort)}>
+            <label className="vt-sort">
+              <span>Sort by</span>
+              <select value={sort} onChange={(event) => setSort(event.target.value as FoodSort)}>
               {FOOD_SORTS.map(([value, label]) => (
                 <option value={value} key={value}>
                   {label}
                 </option>
               ))}
             </select>
+            </label>
           )}
-          <button className="lv-icon-button" type="button" aria-label="Download daily PDF" title="Download daily PDF" onClick={downloadReport}>
+          <button className="lv-button vt-square-button" type="button" aria-label="Download daily PDF" title="Download daily PDF" onClick={downloadReport}>
             <Download size={17} />
           </button>
           <button className="lv-button lv-button-primary" type="button" onClick={() => setAdding(true)}>

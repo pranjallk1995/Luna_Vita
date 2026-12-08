@@ -64,6 +64,12 @@ PROXIED_ROUTES = tuple(
         ("GET", r"/api/health-reports"),
         ("GET", r"/api/health-reports/trend"),
         ("GET", rf"/api/health-reports/{UUID}/file"),
+        ("GET", r"/api/medicines"),
+        ("POST", r"/api/medicines"),
+        ("PUT", rf"/api/medicines/{ID}"),
+        ("GET", r"/api/medicines/doses"),
+        ("PUT", rf"/api/medicines/{ID}/doses/{DAY}"),
+        ("DELETE", rf"/api/medicines/{ID}/doses/{DAY}"),
     )
 )
 # A health report's PDF opens inside the page's viewer, so this page alone may frame it.

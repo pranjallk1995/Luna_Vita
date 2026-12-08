@@ -113,6 +113,36 @@ CREATE TABLE IF NOT EXISTS workout_exercises (
 CREATE INDEX IF NOT EXISTS workout_exercises_date_idx
     ON workout_exercises (workout_date, id);
 
+-- Medicines the person tracks, mostly picked from prescriptions in Luna Lexia; a medicine
+-- no longer tracked keeps its log (active false). end_date null: until the doctor's review.
+CREATE TABLE IF NOT EXISTS medicines (
+    id BIGSERIAL PRIMARY KEY,
+    name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+    strength TEXT,
+    form TEXT,
+    timing TEXT,
+    dose_schedule TEXT,
+    remind_at TIME NOT NULL DEFAULT '22:00',
+    start_date DATE,
+    end_date DATE,
+    prescribed_by TEXT,
+    source_document_id TEXT,
+    source_name TEXT,
+    source_key TEXT UNIQUE,
+    active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Each day's dose of a medicine: taken, or missed. No row: not logged.
+CREATE TABLE IF NOT EXISTS medicine_doses (
+    medicine_id BIGINT NOT NULL REFERENCES medicines(id) ON DELETE CASCADE,
+    dose_date DATE NOT NULL,
+    taken BOOLEAN NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (medicine_id, dose_date)
+);
+
 -- Water drunk, one row per drink, on a local calendar day; drank_at is when, if known.
 CREATE TABLE IF NOT EXISTS water_entries (
     id BIGSERIAL PRIMARY KEY,

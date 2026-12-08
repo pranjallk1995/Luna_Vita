@@ -16,6 +16,7 @@ from app.core.models import (
     ExerciseEntry,
     FoodEntryCreate,
     HealthMeasurementCreate,
+    MedicineCreate,
     WaterEntryCreate,
 )
 
@@ -435,6 +436,61 @@ class WorkoutRepository(Repository):
     def delete(self, day: date) -> bool:
         return self.affects_row(
             "DELETE FROM workouts WHERE workout_date=%s RETURNING workout_date", (day,)
+        )
+
+
+class MedicineRepository(Repository):
+    """Tracked medicines, and each day's dose of them: taken or missed."""
+
+    # remind_at as "22:00": a TIME is not JSON.
+    COLUMNS = """id, name, strength, form, timing, dose_schedule, to_char(remind_at, 'HH24:MI') AS remind_at,
+        start_date, end_date, prescribed_by, source_document_id, source_name, source_key, active, created_at, updated_at"""
+
+    def all(self) -> list[Row]:
+        return self.fetch_all(f"SELECT {self.COLUMNS} FROM medicines ORDER BY active DESC, name, id")
+
+    def get(self, medicine_id: int) -> Row | None:
+        return self.fetch_one(f"SELECT {self.COLUMNS} FROM medicines WHERE id=%s", (medicine_id,))
+
+    def track(self, entry: MedicineCreate) -> Row:
+        """Track a medicine; one picked again from the same prescription line is tracked again, not copied."""
+        values = entry.model_dump()
+        statement = sql.SQL(
+            "INSERT INTO medicines ({}) VALUES ({}) "
+            "ON CONFLICT (source_key) DO UPDATE SET active=TRUE, updated_at=NOW() RETURNING {}"
+        ).format(
+            sql.SQL(", ").join(sql.Identifier(name) for name in values),
+            sql.SQL(", ").join(sql.Placeholder() for _ in values),
+            sql.SQL(self.COLUMNS),
+        )
+        with self.database.cursor() as cursor:
+            cursor.execute(statement, list(values.values()))
+            return self.serialize(cursor.fetchone())
+
+    def update(self, medicine_id: int, changes: dict[str, Any]) -> Row | None:
+        if changes:
+            self.set_columns("medicines", "id", [medicine_id], changes, touch=True)
+        return self.get(medicine_id)
+
+    def doses_between(self, start: date, end: date) -> list[Row]:
+        return self.fetch_all(
+            "SELECT medicine_id, dose_date, taken, updated_at FROM medicine_doses "
+            "WHERE dose_date BETWEEN %s AND %s ORDER BY dose_date, medicine_id",
+            (start, end),
+        )
+
+    def log(self, medicine_id: int, day: date, taken: bool) -> Row:
+        return self.fetch_one(
+            "INSERT INTO medicine_doses (medicine_id, dose_date, taken) VALUES (%s, %s, %s) "
+            "ON CONFLICT (medicine_id, dose_date) DO UPDATE SET taken=EXCLUDED.taken, updated_at=NOW() "
+            "RETURNING medicine_id, dose_date, taken, updated_at",
+            (medicine_id, day, taken),
+        )
+
+    def clear(self, medicine_id: int, day: date) -> bool:
+        return self.affects_row(
+            "DELETE FROM medicine_doses WHERE medicine_id=%s AND dose_date=%s RETURNING medicine_id",
+            (medicine_id, day),
         )
 
 

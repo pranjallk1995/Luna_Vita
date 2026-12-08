@@ -212,6 +212,57 @@ class ExerciseBatch(BaseModel):
     exercises: list[ExerciseEntry] = Field(min_length=1, max_length=50)
 
 
+class MedicineCreate(BaseModel):
+    """A medicine to track, usually one picked from a prescription in Luna Lexia.
+
+    ``source_key`` names the prescription line it came from, so picking it again
+    tracks the same medicine rather than a second copy. ``end_date`` is the last day
+    to take it; none means until the doctor reviews it.
+    """
+
+    name: str = Field(min_length=1, max_length=120)
+    strength: str | None = Field(default=None, max_length=40)
+    form: str | None = Field(default=None, max_length=40)
+    timing: str | None = Field(default=None, max_length=120)
+    dose_schedule: str | None = Field(default=None, max_length=40)
+    remind_at: str = Field(default="22:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    start_date: date | None = None
+    end_date: date | None = None
+    prescribed_by: str | None = Field(default=None, max_length=120)
+    source_document_id: str | None = Field(default=None, max_length=80)
+    source_name: str | None = Field(default=None, max_length=300)
+    source_key: str | None = Field(default=None, max_length=200)
+
+    @field_validator("name")
+    @classmethod
+    def clean_name(cls, value: str) -> str:
+        return SafeText.clean(value, required=True)
+
+    @field_validator("strength", "form", "timing", "dose_schedule", "prescribed_by", "source_name")
+    @classmethod
+    def clean_text(cls, value: str | None) -> str | None:
+        return SafeText.clean(value) or None
+
+    @model_validator(mode="after")
+    def dates_in_order(self) -> "MedicineCreate":
+        if self.start_date and self.end_date and self.start_date > self.end_date:
+            raise ValueError("start_date cannot be after end_date.")
+        return self
+
+
+class MedicineUpdate(BaseModel):
+    """Track a medicine or stop tracking it (its log is kept), or change when it is due."""
+
+    active: bool | None = None
+    remind_at: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+
+
+class MedicineDose(BaseModel):
+    """Whether a day's dose of a medicine was taken (true) or missed (false)."""
+
+    taken: bool
+
+
 class DailyRecommendationsUpsert(BaseModel):
     calories_kcal: int = Field(gt=0, le=10_000)
     protein_g: float = Field(gt=0, le=1_000)

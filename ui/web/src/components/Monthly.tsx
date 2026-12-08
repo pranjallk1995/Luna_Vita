@@ -437,13 +437,16 @@ function Foods({ foods, span }: { foods: AnalysisFood[]; span: string }) {
             {foods.length} foods {span}, bigger the more often you had them
           </span>
           {foods.length > 1 && (
-            <select className="lv-select vt-sort" value={sort} aria-label="Sort what you had" title="Sort what you had" onChange={(event) => setSort(event.target.value as FoodsSort)}>
+            <label className="vt-sort">
+              <span>Sort by</span>
+              <select value={sort} onChange={(event) => setSort(event.target.value as FoodsSort)}>
               {FOODS_SORTS.map(([value, label]) => (
                 <option value={value} key={value}>
                   {label}
                 </option>
               ))}
             </select>
+            </label>
           )}
         </div>
       </SectionHead>

@@ -5,6 +5,7 @@ import { useCallback } from "react";
 
 import { useToast } from "./components/Toasts";
 import type { HealthReports } from "./health";
+import { trackPayload, type Dose, type MedicineOverview, type Prescribed } from "./medicines";
 import { post, put, remove, request } from "./http";
 import { messageOf } from "./lib";
 
@@ -161,6 +162,13 @@ export const useDrawingAvailability = (enabled: boolean) =>
 export const useHealthReports = () =>
   useQuery({ queryKey: ["health-reports"], queryFn: () => request<HealthReports>("/api/health-reports"), retry: 1, staleTime: 60_000 });
 
+/** The medicines tracked, and those prescribed in Luna Lexia to pick from; Lexia away still lists the tracked ones. */
+export const useMedicines = () =>
+  useQuery({ queryKey: ["medicines"], queryFn: () => request<MedicineOverview>("/api/medicines"), staleTime: 60_000 });
+
+export const useMedicineDoses = (start: string, end: string) =>
+  useQuery({ queryKey: ["medicine-doses", start, end], queryFn: () => request<Dose[]>(`/api/medicines/doses?${range(start, end)}`) });
+
 /** The report's own PDF, passed through from Luna Lexia. */
 export const healthReportFile = (documentId: string) => `/api/health-reports/${encodeURIComponent(documentId)}/file`;
 
@@ -175,6 +183,10 @@ export const vita = {
   recordWorkout: (day: string, done: boolean, notes: string | null | undefined, types: string[]) =>
     put(`/api/workouts/${day}`, { done, notes: notes ?? null, types }),
   deleteWorkout: (day: string) => remove(`/api/workouts/${day}`),
+  trackMedicine: (item: Prescribed) => post("/api/medicines", trackPayload(item)),
+  setMedicineActive: (id: number, active: boolean) => put(`/api/medicines/${id}`, { active }),
+  logDose: (id: number, day: string, taken: boolean) => put(`/api/medicines/${id}/doses/${day}`, { taken }),
+  clearDose: (id: number, day: string) => remove(`/api/medicines/${id}/doses/${day}`),
   addExercises: (exercises: unknown[]) => post("/api/workouts/exercises", { exercises }),
   updateExercise: (id: number, payload: unknown) => put(`/api/workouts/exercises/${id}`, payload),
   deleteExercise: (id: number) => remove(`/api/workouts/exercises/${id}`),

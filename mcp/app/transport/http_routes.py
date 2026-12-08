@@ -24,11 +24,15 @@ from app.core.models import (
     FoodEntryCreate,
     HealthMeasurementBatchCreate,
     HealthMeasurementCreate,
+    MedicineCreate,
+    MedicineDose,
+    MedicineUpdate,
     WaterEntryCreate,
     WaterGoalUpdate,
     WorkoutBatch,
     WorkoutRecord,
 )
+from app.core.clock import LocalClock
 from app.integrations.lexia import LexiaUnavailableError
 from app.services.analysis import FoodWeight
 from app.services.application import LunaVitaService
@@ -170,6 +174,7 @@ class LunaVitaHTTPRoutes:
         self._register_workouts()
         self._register_water()
         self._register_health_reports()
+        self._register_medicines()
 
     def health(self, request: Request) -> dict:
         return {"status": "ok", "service": "luna-vita"}
@@ -380,6 +385,46 @@ class LunaVitaHTTPRoutes:
         self.route("GET", "/api/health-reports", listing)
         self.route("GET", "/api/health-reports/trend", trend)
         self.route("GET", "/api/health-reports/{document_id}/file", file)
+
+    def _register_medicines(self) -> None:
+        """Medicines picked from prescriptions in Luna Lexia, and each day's dose: taken or missed."""
+        medicines = self.service.medicines
+        if medicines is None:
+            return
+
+        async def overview(request: Request):
+            # Reads the prescriptions from Lexia: off the event loop.
+            return await anyio.to_thread.run_sync(medicines.overview, LocalClock.today())
+
+        async def track(request: Request):
+            return medicines.track(await self.payload(request, MedicineCreate))
+
+        async def update(request: Request):
+            return medicines.update(self.path_id(request), await self.payload(request, MedicineUpdate))
+
+        def doses(request: Request):
+            return medicines.doses(
+                date.fromisoformat(request.query_params.get("start", "")),
+                date.fromisoformat(request.query_params.get("end", "")),
+            )
+
+        def due(request: Request):
+            return medicines.due(self.query_date(request, "day") or LocalClock.today())
+
+        async def log(request: Request):
+            dose = await self.payload(request, MedicineDose)
+            return medicines.log(self.path_id(request), self.path_day(request), dose.taken)
+
+        def clear(request: Request):
+            self.found(medicines.clear(self.path_id(request), self.path_day(request)), "That dose was not logged")
+
+        self.route("GET", "/api/medicines", overview)
+        self.route("POST", "/api/medicines", track, 201)
+        self.route("GET", "/api/medicines/doses", doses)
+        self.route("GET", "/api/medicines/due", due)
+        self.route("PUT", "/api/medicines/{entry_id}", update)
+        self.route("PUT", "/api/medicines/{entry_id}/doses/{day}", log)
+        self.route("DELETE", "/api/medicines/{entry_id}/doses/{day}", clear, NO_CONTENT)
 
     def _register_workouts(self) -> None:
         workouts = self.service.workouts
