@@ -57,6 +57,49 @@ class FoodName:
         return " ".join(words)
 
 
+class FoodWeight:
+    """A logged amount's weight in grams, read from its free-text quantity, or None when it gives none.
+
+    Quantities are written by people and by Claude, so this follows how they are usually written:
+    "300 g"; "1 medium apple (about 182 g)"; "4 pieces × 25 g each (100 g total)" (the total wins);
+    "4 parathas (~50 g each)" (count times each); "1 cup; 150 ml milk, 3 g syrup, 10 g sugar" (the parts
+    add up, a millilitre counted as a gram). A "per 100 g" basis is not an amount.
+    """
+
+    UNITS = {"kg": 1000.0, "g": 1.0, "gm": 1.0, "gms": 1.0, "gram": 1.0, "grams": 1.0, "ml": 1.0,
+             "l": 1000.0, "litre": 1000.0, "litres": 1000.0, "liter": 1000.0, "liters": 1000.0}
+    AMOUNT = re.compile(r"(\d+(?:[.,]\d+)?)\s*(kg|grams?|gms?|g|ml|litres?|liters?|l)(?![a-z])")
+    LEADING_COUNT = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*(?:x|×)?\s*(?=[a-z(])")
+
+    @classmethod
+    def amounts(cls, text: str) -> list[tuple[float, re.Match]]:
+        found = []
+        for match in cls.AMOUNT.finditer(text):
+            if re.search(r"per\s*$", text[: match.start()]):
+                continue
+            found.append((float(match.group(1).replace(",", ".")) * cls.UNITS[match.group(2)], match))
+        return found
+
+    @classmethod
+    def grams(cls, quantity: Any) -> float | None:
+        text = str(quantity or "").lower()
+        amounts = cls.amounts(text)
+        if not amounts:
+            return None
+        for value, match in amounts:
+            if re.match(r"\s*total", text[match.end():]):
+                return value or None
+        for value, match in amounts:
+            if re.match(r"\s*each", text[match.end():]):
+                count = cls.LEADING_COUNT.match(text)
+                return (value * float(count.group(1)) if count else value) or None
+        return sum(value for value, _ in amounts) or None
+
+    @classmethod
+    def protein_per_100g(cls, protein_g: Any, grams: float | None) -> float | None:
+        return round(float(protein_g or 0) / grams * 100, 2) if grams else None
+
+
 class FoodCatalog:
     """Resolve any spelling of a food to its one canonical name.
 
@@ -179,6 +222,9 @@ class FoodGroup:
         default_factory=lambda: dict.fromkeys(NUTRIENT_FIELDS, 0.0)
     )
     images: list[str] = field(default_factory=list)
+    # Grams and protein of the entries whose quantity gives a weight, for protein per 100 g.
+    weighed_grams: float = 0.0
+    weighed_protein: float = 0.0
 
     def add(self, row: dict[str, Any], name: str | None = None) -> None:
         """Count the entry under ``name``, its canonical spelling, if given."""
@@ -189,6 +235,15 @@ class FoodGroup:
         self.days.add(str(row.get("consumed_date") or ""))
         for nutrient in NUTRIENT_FIELDS:
             self.totals[nutrient] += float(row.get(nutrient) or 0)
+        grams = FoodWeight.grams(row.get("quantity"))
+        if grams:
+            self.weighed_grams += grams
+            self.weighed_protein += float(row.get("protein_g") or 0)
+
+    @property
+    def protein_per_100g(self) -> float | None:
+        """Protein per 100 g over the entries with a weight; None when none has one."""
+        return FoodWeight.protein_per_100g(self.weighed_protein, self.weighed_grams)
 
     @property
     def name(self) -> str:
@@ -417,6 +472,8 @@ class FoodAnalysis:
             "totals": food.totals,
             "calories_per_serving": food.calories_per_serving,
             "protein_share": food.protein_share,
+            "grams": round(food.weighed_grams, 1) if food.weighed_grams else None,
+            "protein_per_100g": food.protein_per_100g,
             "carb_share": food.carb_share,
             "fat_share": food.fat_share,
             "added_sugar_share": food.added_sugar_share,

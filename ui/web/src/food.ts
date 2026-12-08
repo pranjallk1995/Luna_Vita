@@ -1,6 +1,6 @@
 /** Pure conversions between stored food entries and their editable form, and the backend's rules. */
 
-import type { FoodEntry } from "./api";
+import type { AnalysisFood, FoodEntry } from "./api";
 import { combine, moment, type Zone } from "./clock";
 
 export const NOT_RECORDED = "Not recorded";
@@ -186,4 +186,58 @@ export function payloadOf(draft: FoodDraft, original: FoodEntry, zone: Zone) {
     notes: draft.notes.trim() ? draft.notes : null,
     ...resolveTime(draft.time, original.consumed_at, zone),
   };
+}
+
+/** Protein per 100 g of what was eaten; null when the quantity gives no weight. */
+export const proteinPer100g = (entry: Pick<FoodEntry, "protein_g" | "grams">): number | null =>
+  entry.grams ? (entry.protein_g / entry.grams) * 100 : null;
+
+/** Sorts by a value, largest first; rows without one keep their order after the rest. */
+function byValue<T>(rows: T[], value: (row: T) => number | null): T[] {
+  return rows
+    .map((row, index) => ({ row, index, value: value(row) }))
+    .sort((a, b) => (a.value === null ? 1 : 0) - (b.value === null ? 1 : 0) || (b.value ?? 0) - (a.value ?? 0) || a.index - b.index)
+    .map(({ row }) => row);
+}
+
+export type FoodSort = "time" | "calories" | "protein_g" | "protein_ratio" | "carbs_g" | "fat_g" | "name";
+
+export const FOOD_SORTS: [FoodSort, string][] = [
+  ["time", "Time"],
+  ["calories", "Calories"],
+  ["protein_g", "Protein"],
+  ["protein_ratio", "Protein per 100 g"],
+  ["carbs_g", "Carbs"],
+  ["fat_g", "Fat"],
+  ["name", "Name"],
+];
+
+const byName = <T>(rows: T[], name: (row: T) => string) => [...rows].sort((a, b) => name(a).localeCompare(name(b), undefined, { sensitivity: "base" }));
+
+/** A day's entries in the chosen order; ties, and entries with no weight for protein per 100 g, keep the time order. */
+export function sortFood<T extends FoodEntry>(rows: T[], sort: FoodSort, zone: Zone): T[] {
+  const timed = byTime(rows, zone);
+  if (sort === "time") return timed;
+  if (sort === "name") return byName(timed, (row) => row.food_name);
+  if (sort === "protein_ratio") return byValue(timed, proteinPer100g);
+  return byValue(timed, (row) => row[sort]);
+}
+
+export type FoodsSort = "count" | "days" | "calories" | "protein_g" | "protein_ratio" | "name";
+
+export const FOODS_SORTS: [FoodsSort, string][] = [
+  ["count", "Times had"],
+  ["days", "Days had"],
+  ["calories", "Calories"],
+  ["protein_g", "Protein"],
+  ["protein_ratio", "Protein per 100 g"],
+  ["name", "Name"],
+];
+
+/** The month's foods in the chosen order; the backend sends them most often had first, which ties keep. */
+export function sortFoods(foods: AnalysisFood[], sort: FoodsSort): AnalysisFood[] {
+  if (sort === "name") return byName(foods, (food) => food.name);
+  if (sort === "count" || sort === "days") return byValue(foods, (food) => food[sort]);
+  if (sort === "protein_ratio") return byValue(foods, (food) => food.protein_per_100g ?? null);
+  return byValue(foods, (food) => food.totals[sort]);
 }

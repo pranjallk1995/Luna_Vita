@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { average, byDay, fatRange, formatMetric, measurementPayloads, measurementTable, measurementsOn, periodOf, readings, weightRange } from "./body";
 import { addDays, combine, daysBetween, dayLabel, moment } from "./clock";
-import { byTime, copyOf, displayTime, entryErrors, foodErrors, numberError, parseClock, payloadOf, recentFoods, resolveTime, textError, type FoodDraft } from "./food";
+import { byTime, copyOf, displayTime, proteinPer100g, sortFood, sortFoods, entryErrors, foodErrors, numberError, parseClock, payloadOf, recentFoods, resolveTime, textError, type FoodDraft } from "./food";
 import { NUTRIENTS, energySplit, floorStatus, limitStatus, macroPercentages, percentage, standing } from "./nutrition";
 import { byPanel, change, countsOf, isOutOfRange, matching, rangeText, reportDay, resultText, seriesOf, reportsIn, snapshot, trendOf, windowed, within, type HealthReport, type LabResult } from "./health";
 import { drinkAmount, drinkTime, formatMl, goalAmount, progressOf } from "./water";
@@ -65,6 +65,33 @@ describe("food time", () => {
       { id: 3, consumed_at: "2026-01-01T08:00:00+05:30", time_label: null },
     ];
     expect(byTime(rows, IST).map(({ id }) => id)).toEqual([3, 2, 1]);
+  });
+
+  it("sorts a day's food by time, a nutrient, protein per 100 g or name", () => {
+    const at = (clock: string) => `2026-01-01T${clock}:00+05:30`;
+    const food = (id: number, clock: string, food_name: string, protein_g: number, calories: number, grams: number | null) => ({
+      id, consumed_date: "2026-01-01", consumed_at: at(clock), time_label: null, food_name, quantity: "", calories, protein_g,
+      carbs_g: 0, fat_g: 0, natural_sugar_g: 0, added_sugar_g: 0, grams,
+    });
+    const rows = [food(1, "19:00", "pringles", 9, 780, 147), food(2, "08:00", "Chicken", 75, 780, 300), food(3, "13:00", "Roti", 9, 260, null)];
+    expect(sortFood(rows, "time", IST).map(({ id }) => id)).toEqual([2, 3, 1]);
+    expect(sortFood(rows, "calories", IST).map(({ id }) => id)).toEqual([2, 1, 3]);
+    expect(sortFood(rows, "protein_ratio", IST).map(({ id }) => id)).toEqual([2, 1, 3]);
+    expect(sortFood(rows, "name", IST).map(({ id }) => id)).toEqual([2, 1, 3]);
+    expect(proteinPer100g(rows[1])).toBe(25);
+    expect(proteinPer100g(rows[2])).toBeNull();
+  });
+
+  it("sorts the month's foods, keeping the most often had first on ties", () => {
+    const food = (name: string, count: number, days: number, protein_per_100g: number | null) => ({
+      name, count, days, totals: { calories: 0, protein_g: 0 }, protein_share: 0, protein_per_100g,
+      verdict: { kind: "neutral" as const, source: "rule", reason: "" },
+    });
+    const foods = [food("Rice", 9, 5, 2.7), food("Paneer", 4, 4, 18), food("Tea", 4, 2, null)];
+    expect(sortFoods(foods, "count").map(({ name }) => name)).toEqual(["Rice", "Paneer", "Tea"]);
+    expect(sortFoods(foods, "protein_ratio").map(({ name }) => name)).toEqual(["Paneer", "Rice", "Tea"]);
+    expect(sortFoods(foods, "days").map(({ name }) => name)).toEqual(["Rice", "Paneer", "Tea"]);
+    expect(sortFoods(foods, "name").map(({ name }) => name)).toEqual(["Paneer", "Rice", "Tea"]);
   });
 
   it("parses clocks", () => {

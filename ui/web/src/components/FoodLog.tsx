@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 
 import { fittedPhoto, useAct, useFood, useFoodBetween, useFoodPlaceholder, useSummary, vita, type FoodEntry, type Settings } from "../api";
 import { addDays, combine, currentClock, today } from "../clock";
-import { NOT_RECORDED, byTime, copyOf, displayTime, draftOf, entryErrors, payloadOf, recentFoods, type FoodDraft } from "../food";
+import { FOOD_SORTS, NOT_RECORDED, copyOf, displayTime, draftOf, entryErrors, payloadOf, proteinPer100g, recentFoods, sortFood, type FoodDraft, type FoodSort } from "../food";
 import { messageOf } from "../lib";
 import { energySplit, number } from "../nutrition";
 import { Dialog } from "./Dialog";
@@ -251,6 +251,16 @@ function Numbers({ calories, protein, carbs, fat }: { calories: number; protein:
   );
 }
 
+/** The entry's protein per 100 g, shown while the log is sorted by it. */
+function RatioChip({ entry }: { entry: FoodEntry }) {
+  const ratio = proteinPer100g(entry);
+  return ratio === null ? (
+    <span className="vt-ratio vt-ratio-none" title="The quantity gives no weight in grams">no weight · </span>
+  ) : (
+    <span className="vt-ratio">{number(ratio, 1)} g protein / 100 g · </span>
+  );
+}
+
 export function FoodLog({ day, settings, onDirtyChange }: { day: string; settings: Settings; onDirtyChange: (dirty: boolean) => void }) {
   const { data, error } = useFood(day, settings.max_food_rows);
   const act = useAct();
@@ -259,7 +269,8 @@ export function FoodLog({ day, settings, onDirtyChange }: { day: string; setting
   const [editing, setEditing] = useState<number | null>(null);
   // Phones keep a food's actions behind its ⋯ button; wider screens always show them.
   const [menu, setMenu] = useState<number | null>(null);
-  const rows = useMemo(() => byTime(data ?? [], settings), [data, settings]);
+  const [sort, setSort] = useState<FoodSort>("time");
+  const rows = useMemo(() => sortFood(data ?? [], sort, settings), [data, sort, settings]);
   // Foods still showing the shared placeholder (or nothing) offer to add their own photo.
   const placeholder = useFoodPlaceholder().data?.image_url;
 
@@ -319,6 +330,15 @@ export function FoodLog({ day, settings, onDirtyChange }: { day: string; setting
     <section aria-labelledby="food-log-title">
       <SectionHead title="Food log" id="food-log-title">
         <div className="vt-section-actions">
+          {rows.length > 1 && (
+            <select className="lv-select vt-sort" value={sort} aria-label="Sort the food log" title="Sort the food log" onChange={(event) => setSort(event.target.value as FoodSort)}>
+              {FOOD_SORTS.map(([value, label]) => (
+                <option value={value} key={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          )}
           <button className="lv-icon-button" type="button" aria-label="Download daily PDF" title="Download daily PDF" onClick={downloadReport}>
             <Download size={17} />
           </button>
@@ -368,6 +388,7 @@ export function FoodLog({ day, settings, onDirtyChange }: { day: string; setting
                       <strong title={row.food_name}>{row.food_name}</strong>
                       <span title={row.quantity}>
                         <span className="vt-mobile-only">{time} · </span>
+                        {sort === "protein_ratio" && <RatioChip entry={row} />}
                         {row.quantity}
                         {row.notes && <span className="vt-food-notes"> · {row.notes}</span>}
                       </span>

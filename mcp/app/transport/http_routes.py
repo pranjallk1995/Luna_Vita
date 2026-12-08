@@ -30,6 +30,7 @@ from app.core.models import (
     WorkoutRecord,
 )
 from app.integrations.lexia import LexiaUnavailableError
+from app.services.analysis import FoodWeight
 from app.services.application import LunaVitaService
 
 
@@ -181,11 +182,13 @@ class LunaVitaHTTPRoutes:
             return food.record(await self.payload(request, FoodEntryCreate))
 
         def read(request: Request):
-            return food.list(
+            rows = food.list(
                 self.query_date(request, "start"),
                 self.query_date(request, "end"),
                 self.bounded_limit(request),
             )
+            # Each entry's weight in grams, read from its quantity, for sorting by protein per 100 g.
+            return [{**row, "grams": FoodWeight.grams(row.get("quantity"))} for row in rows]
 
         async def replace(request: Request):
             entry = await self.payload(request, FoodEntryCreate)

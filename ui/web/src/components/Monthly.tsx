@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { photoSource, useAct, useAnalysis, useBodyComposition, useRecommendations, useWorkouts, vita, type Analysis, type AnalysisFood, type DayTotals, type Settings, type WorkoutRecord } from "../api";
 import { PERIODS, average, byDay, fatRange, readings, weightRange, type Reading } from "../body";
 import { dayLabel, daysBetween, today } from "../clock";
+import { FOODS_SORTS, sortFoods, type FoodsSort } from "../food";
 import { messageOf } from "../lib";
 import { NUTRIENTS, number, type Nutrient } from "../nutrition";
 import { WORKOUT_TYPES, calendarSpan, cellLabel, monthLabel, monthWeeks, monthsBetween, statusOf } from "../workouts";
@@ -357,7 +358,16 @@ function tileSize(food: AnalysisFood, most: number, rank: number): TileSize {
 }
 
 /** One food in the collage; a tap opens its photo large with what it added up to. */
-function CollageTile({ food, size, span }: { food: AnalysisFood; size: TileSize; span: string }) {
+/** The tile's badge: how often by default, otherwise the value the collage is sorted by. */
+function badgeOf(food: AnalysisFood, sort: FoodsSort): string {
+  if (sort === "days") return `${food.days} day${food.days === 1 ? "" : "s"}`;
+  if (sort === "calories") return `${number(food.totals.calories)} kcal`;
+  if (sort === "protein_g") return `${number(food.totals.protein_g, 1)} g protein`;
+  if (sort === "protein_ratio") return food.protein_per_100g == null ? "no weight" : `${number(food.protein_per_100g, 1)} g / 100 g`;
+  return `${food.count}×`;
+}
+
+function CollageTile({ food, size, span, badge }: { food: AnalysisFood; size: TileSize; span: string; badge: string }) {
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState(false);
   const url = photoSource(food.image_url, size === "hero");
@@ -367,7 +377,7 @@ function CollageTile({ food, size, span }: { food: AnalysisFood; size: TileSize;
     <>
       <button className={`vt-tile-photo ${size}${url && !failed ? "" : " empty"}`} type="button" title={`${food.name} · ${times}`} aria-label={`${food.name}, ${times}${verdict ? `, ${verdict.toLowerCase()}` : ""}`} onClick={() => setOpen(true)}>
         {url && !failed ? <img src={url} alt="" width={size === "small" ? 108 : 216} height={size === "wide" ? 108 : size === "hero" ? 216 : 108} loading="lazy" decoding="async" onError={() => setFailed(true)} /> : <Utensils size={18} aria-hidden="true" />}
-        <span className="vt-tile-count">{food.count}×</span>
+        <span className="vt-tile-count">{badge}</span>
         {verdict && (
           <span className={`vt-tile-verdict ${food.verdict.kind}`} aria-hidden="true">
             {food.verdict.kind === "prefer" ? <ThumbsUp size={11} /> : <ThumbsDown size={11} />}
@@ -395,6 +405,7 @@ function CollageTile({ food, size, span }: { food: AnalysisFood; size: TileSize;
                   ["Protein", `${number(food.totals.protein_g, 1)} g`],
                   ["Carbs", `${number(food.totals.carbs_g, 1)} g`],
                   ["Fat", `${number(food.totals.fat_g, 1)} g`],
+                  ["Protein / 100 g", food.protein_per_100g == null ? "–" : `${number(food.protein_per_100g, 1)} g`],
                 ] as const
               ).map(([label, value]) => (
                 <span key={label}>
@@ -413,19 +424,34 @@ function CollageTile({ food, size, span }: { food: AnalysisFood; size: TileSize;
 
 /** Every food in the range as a photo collage, the most frequent biggest, scrolling inside its card. */
 function Foods({ foods, span }: { foods: AnalysisFood[]; span: string }) {
+  const [sort, setSort] = useState<FoodsSort>("count");
   const most = Math.max(...foods.map((food) => food.count), 1);
+  // Sizes follow how often a food was had whatever the order; the backend sends the most frequent first.
+  const sizes = new Map(foods.map((food, rank) => [food.name, tileSize(food, most, rank)]));
+  const shown = sortFoods(foods, sort);
   return (
     <section className="vt-stretch-col" aria-labelledby="foods-title">
       <SectionHead title="What you had" id="foods-title">
-        <span className="vt-head-note">
-          {foods.length} foods {span}, bigger the more often you had them
-        </span>
+        <div className="vt-section-actions">
+          <span className="vt-head-note">
+            {foods.length} foods {span}, bigger the more often you had them
+          </span>
+          {foods.length > 1 && (
+            <select className="lv-select vt-sort" value={sort} aria-label="Sort what you had" title="Sort what you had" onChange={(event) => setSort(event.target.value as FoodsSort)}>
+              {FOODS_SORTS.map(([value, label]) => (
+                <option value={value} key={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
       </SectionHead>
       <div className="vt-scroll-box">
         <div className="vt-collage-wrap" tabIndex={0} role="region" aria-label="Foods eaten in this range">
           <div className="vt-collage">
-            {foods.map((food, rank) => (
-              <CollageTile key={food.name} food={food} size={tileSize(food, most, rank)} span={span} />
+            {shown.map((food) => (
+              <CollageTile key={food.name} food={food} size={sizes.get(food.name) ?? "small"} span={span} badge={badgeOf(food, sort)} />
             ))}
           </div>
         </div>

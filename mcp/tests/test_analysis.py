@@ -11,6 +11,7 @@ from app.services.analysis import (
     FoodCatalog,
     FoodGroup,
     FoodName,
+    FoodWeight,
     MacroQuality,
     PeriodWindow,
 )
@@ -97,6 +98,35 @@ class FoodCatalogTests(unittest.TestCase):
         self.assertEqual(len(analysis.foods), 1)
         self.assertEqual(analysis.foods[0].name, "Whey protein")
         self.assertEqual(analysis.foods[0].count, 2)
+
+
+class FoodWeightTests(unittest.TestCase):
+    def test_weights_are_read_the_way_quantities_are_written(self) -> None:
+        cases = {
+            "300 g, regular crispy battered fried chicken": 300,
+            "1 medium apple (about 182 g)": 182,
+            "4 pieces × 25 g each (100 g total)": 100,
+            "6 cubes (estimated 120 g total; 20 g each)": 120,
+            "4 medium plain parathas (estimated ~50 g each)": 200,
+            "1 cup; 150 ml milk, 3 g chocolate syrup, 10 g sugar": 163,
+            "1 piece (70 g; nutrition from package label)": 70,
+            "200gm": 200,
+            "1.5 kg": 1500,
+            "nutrition per 100 g: 30 g serving": 30,
+        }
+        for quantity, grams in cases.items():
+            self.assertEqual(FoodWeight.grams(quantity), grams, quantity)
+
+    def test_quantities_without_a_weight_give_none(self) -> None:
+        for quantity in ("1 bowl", "2 slices", "1 large glass", "12 grapes", "", None):
+            self.assertIsNone(FoodWeight.grams(quantity), quantity)
+
+    def test_protein_per_100g_counts_only_weighed_entries(self) -> None:
+        group = FoodGroup("chicken")
+        group.add({**entry("Chicken", protein=60), "quantity": "200 g"})
+        group.add({**entry("Chicken", protein=99), "quantity": "1 plate"})
+        self.assertEqual(group.protein_per_100g, 30)
+        self.assertIsNone(FoodGroup("rice").protein_per_100g)
 
 
 class DuplicateFinderTests(unittest.TestCase):

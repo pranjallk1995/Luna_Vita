@@ -727,6 +727,11 @@ a {
 .vt-section-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 2.625rem; margin-bottom: 0.75rem; }
 .vt-section-head h2 { flex: none; margin: 0; font-size: 1.05rem; font-weight: 650; }
 .vt-section-actions { display: flex; gap: 0.4rem; align-items: center; }
+/* Sort choices beside a section's title: as wide as the longest choice, a little smaller than a form field */
+.vt-sort { width: auto; min-height: 2.15rem; padding: 0.25rem 0.55rem; color: var(--lv-text); font-size: 0.82rem; cursor: pointer; }
+/* While the food log is sorted by protein per 100 g, each row shows that figure ahead of its quantity */
+.vt-ratio { color: var(--lv-text); font-weight: 600; }
+.vt-ratio-none { color: var(--lv-muted); font-weight: 400; font-style: italic; }
 
 .vt-card { min-width: 0; padding: 0.85rem 0.9rem; border: 1px solid var(--lv-border); border-radius: 12px; background: var(--lv-surface); }
 .vt-card h3 { display: flex; align-items: center; gap: 0.45rem; margin: 0 0 0.6rem; font-size: 0.8rem; font-weight: 650; }
@@ -944,7 +949,7 @@ a {
 @media (hover: hover) { .vt-tile-photo:hover img { transform: scale(1.03); } }
 .vt-tile-detail { margin: 0.75rem 0 0.5rem; color: var(--lv-muted); }
 .vt-tile-detail strong { color: var(--lv-text); font-weight: 600; }
-.vt-tile-macros { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; margin-bottom: 0.6rem; }
+.vt-tile-macros { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.5rem; margin-bottom: 0.6rem; }
 .vt-tile-macros span { display: grid; gap: 0.1rem; padding: 0.5rem 0.6rem; border: 1px solid var(--lv-border); border-radius: 0.5rem; color: var(--lv-muted); font-size: var(--luna-text-small); }
 .vt-tile-macros b { color: var(--lv-text); font-size: 0.9rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .vt-verdict { display: inline-block; margin-left: 0.35rem; padding: 0 0.35rem; border-radius: 999px; font-size: 0.62rem; font-style: normal; vertical-align: 1px; }
@@ -1026,6 +1031,7 @@ a {
   .vt-food-total .vt-food-photo, .vt-food-total .vt-food-actions { display: none; }
   .vt-collage { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 6rem; }
   .vt-tile-macros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .vt-tile-macros span:last-child { grid-column: 1 / -1; }
 
   /* A logged food is its name, its details and one line of numbers; the actions wait behind ⋯. */
   .vt-food-log .vt-food-row { grid-template-columns: 3rem minmax(0, 1fr) auto; grid-template-areas: "photo name more" "photo nums more" "actions actions actions"; gap: 0.2rem 0.65rem; align-items: start; padding: 0.6rem 0.4rem 0.6rem 0.65rem; }

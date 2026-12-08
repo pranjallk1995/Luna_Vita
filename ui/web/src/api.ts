@@ -37,6 +37,8 @@ export type FoodEntry = {
   added_sugar_g: number;
   image_url?: string | null;
   notes?: string | null;
+  /** The weight in grams the quantity gives, read by the backend; null when it gives none. */
+  grams?: number | null;
 };
 
 export type Measurement = {
@@ -81,6 +83,9 @@ export type AnalysisFood = {
   image_url?: string | null;
   totals: Totals;
   protein_share: number;
+  /** Grams over the entries whose quantity gives a weight, and their protein per 100 g; null when none does. */
+  grams?: number | null;
+  protein_per_100g?: number | null;
   verdict: { kind: "prefer" | "avoid" | "neutral"; source: string; reason: string };
 };
 
