@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowRight, ArrowUp, ChevronDown, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, ExternalLink, FileText, FlaskConical, Info, Search, TriangleAlert } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 
 import { healthReportFile, useHealthReports, type Settings } from "../api";
 import {
@@ -61,8 +61,19 @@ const FILTERS = [
   ["flagged", "Out of range"],
 ] as const;
 
-/** A result's dated values as a line, with its reference band shaded behind. */
+/** A result's dated values as a line, with its reference band shaded behind; pointing at it shows the nearest value. */
 function TrendLine({ points, low, high, large = false }: { points: HistoryPoint[]; low?: number | null; high?: number | null; large?: boolean }) {
+  const [picked, setPicked] = useState<number | null>(null);
+  const wrap = useRef<HTMLSpanElement>(null);
+  // A tap has no hover to end it, so it stays until the next tap elsewhere.
+  useEffect(() => {
+    if (picked === null) return;
+    const dismiss = (event: PointerEvent) => {
+      if (!wrap.current?.contains(event.target as Node)) setPicked(null);
+    };
+    document.addEventListener("pointerdown", dismiss);
+    return () => document.removeEventListener("pointerdown", dismiss);
+  }, [picked]);
   if (points.length < 2) return null;
   const [width, height, pad] = large ? [560, 180, 14] : [84, 24, 3];
   const values = points.map((point) => point.value);
@@ -74,14 +85,25 @@ function TrendLine({ points, low, high, large = false }: { points: HistoryPoint[
   const y = (value: number) => height - pad - ((value - bottom) * (height - 2 * pad)) / span;
   const bandTop = high != null ? y(high) : pad;
   const bandBottom = low != null ? y(low) : height - pad;
+  // The point nearest the pointer across the line's width.
+  const pick = (event: ReactPointerEvent<SVGSVGElement>) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    const along = ((event.clientX - box.left) / box.width) * width;
+    const index = Math.round(((along - pad) * (points.length - 1)) / (width - 2 * pad));
+    setPicked(Math.max(0, Math.min(points.length - 1, index)));
+  };
+  const shown = picked !== null && picked < points.length ? points[picked] : null;
   return (
+    <span className={large ? "vt-lab-trend-wrap vt-lab-trend-wrap-large" : "vt-lab-trend-wrap"} ref={wrap}>
     <svg className={large ? "vt-lab-trend vt-lab-trend-large" : "vt-lab-trend"} viewBox={`0 0 ${width} ${height}`} role="img"
-      aria-label={`Trend: ${points.map((point) => `${reportDay(point.date)} ${point.value}`).join(", ")}`}>
+      aria-label={`Trend: ${points.map((point) => `${reportDay(point.date)} ${point.value}`).join(", ")}`}
+      onPointerMove={pick} onPointerDown={pick} onPointerLeave={(event) => event.pointerType === "mouse" && setPicked(null)}>
       {limits.length > 0 && <rect className="vt-lab-band" x={0} y={bandTop} width={width} height={Math.max(bandBottom - bandTop, 1)} />}
       <polyline className="vt-lab-line" points={points.map((point, index) => `${x(index)},${y(point.value)}`).join(" ")} />
+      {shown && <line className="vt-lab-guide" x1={x(picked!)} x2={x(picked!)} y1={0} y2={height} />}
       {points.map((point, index) => (
         <g key={`${point.date}-${index}`}>
-          <circle className="vt-lab-dot" cx={x(index)} cy={y(point.value)} r={large ? 4 : 1.8} />
+          <circle className={index === picked ? "vt-lab-dot picked" : "vt-lab-dot"} cx={x(index)} cy={y(point.value)} r={(large ? 4 : 1.8) * (index === picked ? 1.6 : 1)} />
           {large && (
             <>
               <text className="vt-lab-label" x={x(index)} y={y(point.value) - 9} textAnchor="middle">{point.value}</text>
@@ -91,6 +113,12 @@ function TrendLine({ points, low, high, large = false }: { points: HistoryPoint[
         </g>
       ))}
     </svg>
+      {shown && (
+        <span className="vt-lab-tip" style={{ "--at": x(picked!) / width } as CSSProperties}>
+          {reportDay(shown.date)} · <b>{shown.value}{shown.unit ? ` ${shown.unit}` : ""}</b>
+        </span>
+      )}
+    </span>
   );
 }
 

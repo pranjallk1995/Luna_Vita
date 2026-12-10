@@ -1165,6 +1165,16 @@ a {
 .vt-lab-band { fill: rgba(74, 222, 128, 0.1); }
 .vt-lab-line { fill: none; stroke: var(--lv-text); stroke-width: 1.4; vector-effect: non-scaling-stroke; }
 .vt-lab-dot { fill: var(--lv-text); }
+/* Pointing at a trend line marks the nearest value and shows its date and value above the line,
+   kept inside the chart at either end the way the per-day tips are */
+.vt-lab-trend-wrap { position: relative; display: inline-block; vertical-align: middle; }
+.vt-lab-trend-wrap-large { display: block; }
+.vt-lab-trend { cursor: crosshair; touch-action: pan-y; }
+.vt-lab-guide { stroke: var(--lv-muted); stroke-width: 1; stroke-dasharray: 2 2; vector-effect: non-scaling-stroke; }
+.vt-lab-dot.picked { fill: #ffffff; }
+.vt-lab-tip { position: absolute; bottom: calc(100% + 0.2rem); left: calc(var(--at) * 100%); z-index: 3; width: max-content; padding: 0.25rem 0.5rem; border: 1px solid var(--lv-strong); border-radius: 0.5rem; background: #1c1c1c; color: var(--lv-muted); font-size: var(--luna-text-small); font-variant-numeric: tabular-nums; white-space: nowrap; transform: translateX(calc(var(--at) * -100%)); pointer-events: none; }
+.vt-lab-tip b { color: var(--lv-text); font-weight: 600; }
+.vt-lab-trend-wrap-large .vt-lab-tip { bottom: auto; top: 0; }
 .vt-lab-label { fill: var(--lv-text); font-size: 11px; font-variant-numeric: tabular-nums; }
 .vt-lab-date { fill: var(--lv-muted); font-size: 10px; }
 .vt-lab-about { display: flex; gap: 0.55rem; margin-bottom: 0.85rem; padding: 0.65rem 0.8rem; border: 1px solid var(--lv-border); border-radius: 0.6rem; background: var(--lv-control); line-height: 1.5; }

@@ -22,7 +22,7 @@ assistant logging a meal. Select it for the sharper video.</em></p>
 - **Monthly tracking:** daily averages, a chart per nutrient, foods to prefer or avoid, and a workout calendar.
 - **Body, water and workouts:** morning and night weigh-ins with body fat, a water goal, and each day's exercises.
 - **Health reports:** your lab reports, read by Luna Lexia, with each result against its printed range, trends across
-  reports, and the PDF a click away.
+  reports (point at one for its values), and the PDF a click away.
 - **Food photos:** every food shows a picture; add your own with **+**, or let your assistant generate one.
 - **Daily PDF** of the day's food, activity and measurements.
 
