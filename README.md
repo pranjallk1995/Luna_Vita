@@ -10,7 +10,7 @@ Tell it what you ate; it works out the calories and macros and logs them in Vita
 and how your lab results change over time.
 
 <p align="center">
-  <a href="docs/assets/luna-vita-showcase.mp4"><img src="docs/assets/luna-vita-showcase.webp" alt="Daily and monthly tracking in Luna Vita, lab reports with their ranges, PDFs and trends, then a chat assistant logging a meal" width="900"></a>
+  <a href="docs/assets/luna-vita-showcase.mp4"><img src="docs/assets/luna-vita-showcase.webp" alt="Luna Vita on the owner's log: today's nutrition and food log with its sort menu, the month and body, then the Health tab: medicines from prescriptions with a dose calendar, and a lab report with trend lines that show a value on hover width="900"></a>
 </p>
 
 <p align="center"><em>Daily and monthly tracking, the Health Reports tab (sample reports with fictional data), then an
