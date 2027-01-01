@@ -1106,6 +1106,16 @@ a {
 .vt-meds .vt-cal-detail { display: grid; gap: 0.6rem; }
 .vt-meds .vt-cal-detail p { margin: 0; }
 .vt-med-doses li { display: grid; gap: 0.45rem; }
+.vt-med-doses li + li { padding-top: 0.6rem; border-top: 1px solid var(--lv-border); }
+.vt-med-dose { display: grid; grid-template-columns: 4.2rem minmax(0, 1fr); gap: 0.5rem; align-items: center; }
+.vt-med-doses .vt-med-dose > span { display: grid; color: var(--lv-text); font-size: 0.8rem; }
+.vt-med-dose small { color: var(--lv-muted); font-size: 0.7rem; }
+.vt-med-times { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; width: 100%; padding: 0.4rem 0.8rem; border: 0; background: transparent; color: var(--lv-muted); font: inherit; font-size: var(--luna-text-small); text-align: left; cursor: pointer; }
+.vt-med-times span { margin-left: auto; color: var(--lv-text); text-decoration: underline; text-underline-offset: 2px; }
+.vt-med-editor { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 0.6rem; margin-top: 0.4rem; padding: 0.7rem 0.8rem; border: 1px solid var(--lv-border); border-radius: 0.6rem; }
+.vt-med-editor > div { display: grid; gap: 0.3rem; }
+.vt-med-editor label { display: flex; align-items: center; gap: 0.4rem; font-size: 0.82rem; }
+.vt-med-editor .vt-med-editor-actions { display: flex; grid-column: 1 / -1; justify-content: flex-end; gap: 0.5rem; }
 .vt-med-doses .vt-segments { display: grid; grid-template-columns: 1fr 1fr; gap: 0.35rem; }
 .vt-segment:disabled { opacity: 0.45; cursor: default; }
 @media (max-width: 960px) {

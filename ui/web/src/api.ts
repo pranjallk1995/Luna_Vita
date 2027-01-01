@@ -5,7 +5,7 @@ import { useCallback } from "react";
 
 import { useToast } from "./components/Toasts";
 import type { HealthReports } from "./health";
-import { trackPayload, type Dose, type MedicineOverview, type Prescribed } from "./medicines";
+import { trackPayload, type Dose, type DoseTimes, type MedicineOverview, type Prescribed, type Slot } from "./medicines";
 import { post, put, remove, request } from "./http";
 import { messageOf } from "./lib";
 
@@ -185,8 +185,9 @@ export const vita = {
   deleteWorkout: (day: string) => remove(`/api/workouts/${day}`),
   trackMedicine: (item: Prescribed) => post("/api/medicines", trackPayload(item)),
   setMedicineActive: (id: number, active: boolean) => put(`/api/medicines/${id}`, { active }),
-  logDose: (id: number, day: string, taken: boolean) => put(`/api/medicines/${id}/doses/${day}`, { taken }),
-  clearDose: (id: number, day: string) => remove(`/api/medicines/${id}/doses/${day}`),
+  setDoseTimes: (id: number, dose_times: DoseTimes) => put(`/api/medicines/${id}`, { dose_times }),
+  logDose: (id: number, day: string, slot: Slot, taken: boolean) => put(`/api/medicines/${id}/doses/${day}`, { taken, slot }),
+  clearDose: (id: number, day: string, slot: Slot) => remove(`/api/medicines/${id}/doses/${day}?slot=${slot}`),
   addExercises: (exercises: unknown[]) => post("/api/workouts/exercises", { exercises }),
   updateExercise: (id: number, payload: unknown) => put(`/api/workouts/exercises/${id}`, payload),
   deleteExercise: (id: number) => remove(`/api/workouts/exercises/${id}`),

@@ -134,7 +134,11 @@ CREATE TABLE IF NOT EXISTS medicines (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Each day's dose of a medicine: taken, or missed. No row: not logged.
+-- When in the day it is taken: {"morning": "08:00", "night": "22:00"}. Null: as its dose_schedule says.
+-- remind_at is the one time a medicine had before this, kept for those tracked then.
+ALTER TABLE medicines ADD COLUMN IF NOT EXISTS dose_times JSONB;
+
+-- Each dose of a medicine, by day and part of the day: taken, or missed. No row: not logged.
 CREATE TABLE IF NOT EXISTS medicine_doses (
     medicine_id BIGINT NOT NULL REFERENCES medicines(id) ON DELETE CASCADE,
     dose_date DATE NOT NULL,
@@ -142,6 +146,18 @@ CREATE TABLE IF NOT EXISTS medicine_doses (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     PRIMARY KEY (medicine_id, dose_date)
 );
+
+-- A day had one dose, due at night, before medicines taken several times a day.
+ALTER TABLE medicine_doses ADD COLUMN IF NOT EXISTS slot TEXT NOT NULL DEFAULT 'night'
+    CHECK (slot IN ('morning', 'noon', 'evening', 'night'));
+DO $$
+BEGIN
+    IF (SELECT cardinality(conkey) FROM pg_constraint
+        WHERE conrelid = 'medicine_doses'::regclass AND contype = 'p') = 2 THEN
+        ALTER TABLE medicine_doses DROP CONSTRAINT medicine_doses_pkey,
+            ADD CONSTRAINT medicine_doses_pkey PRIMARY KEY (medicine_id, dose_date, slot);
+    END IF;
+END $$;
 
 -- Water drunk, one row per drink, on a local calendar day; drank_at is when, if known.
 CREATE TABLE IF NOT EXISTS water_entries (

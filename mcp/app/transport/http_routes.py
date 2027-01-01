@@ -387,7 +387,7 @@ class LunaVitaHTTPRoutes:
         self.route("GET", "/api/health-reports/{document_id}/file", file)
 
     def _register_medicines(self) -> None:
-        """Medicines picked from prescriptions in Luna Lexia, and each day's dose: taken or missed."""
+        """Medicines picked from prescriptions in Luna Lexia, and each dose of the day: taken or missed."""
         medicines = self.service.medicines
         if medicines is None:
             return
@@ -413,10 +413,11 @@ class LunaVitaHTTPRoutes:
 
         async def log(request: Request):
             dose = await self.payload(request, MedicineDose)
-            return medicines.log(self.path_id(request), self.path_day(request), dose.taken)
+            return medicines.log(self.path_id(request), self.path_day(request), dose.taken, dose.slot)
 
         def clear(request: Request):
-            self.found(medicines.clear(self.path_id(request), self.path_day(request)), "That dose was not logged")
+            slot = request.query_params.get("slot")
+            self.found(medicines.clear(self.path_id(request), self.path_day(request), slot), "That dose was not logged")
 
         self.route("GET", "/api/medicines", overview)
         self.route("POST", "/api/medicines", track, 201)

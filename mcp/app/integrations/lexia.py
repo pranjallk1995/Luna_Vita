@@ -13,6 +13,7 @@ from typing import Any
 import httpx
 
 from app.core import tenancy
+from app.core.doses import dose_times
 from app.core.errors import NotFoundError
 
 DOCUMENT_ID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.IGNORECASE)
@@ -182,6 +183,7 @@ class LexiaHealthReports:
                 "form": (medication.get("form") or "").strip().lower() or None,
                 "timing": medication.get("timing"),
                 "dose_schedule": medication.get("dose_schedule"),
+                "dose_times": dose_times(medication.get("dose_schedule"), medication.get("frequency")),
                 "duration": medication.get("duration"),
                 "instructions": medication.get("instructions"),
                 "start_date": start.isoformat() if start else None,

@@ -1,20 +1,27 @@
-import { CalendarCheck, Check, ChevronLeft, ChevronRight, Pill, TriangleAlert, X } from "lucide-react";
+import { CalendarCheck, Check, ChevronLeft, ChevronRight, Clock, Pill, TriangleAlert, X } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { useAct, useMedicineDoses, useMedicines, vita, type Settings } from "../api";
 import { dayLabel, today as todayOf } from "../clock";
 import {
+  SLOTS,
   courseLabel,
+  dayDoses,
   dayStatus,
-  doseKey,
   dosesByKey,
   dueOn,
   firstMonth,
   monthDoses,
+  slotLabel,
   timeLabel,
+  timesLabel,
+  toggleSlot,
+  type DayDose,
   type DoseStatus,
+  type DoseTimes,
   type Medicine,
   type Prescribed,
+  type Slot,
 } from "../medicines";
 import { cellLabel, monthLabel, monthWeeks, monthsBetween } from "../workouts";
 import { SectionHead } from "./shared";
@@ -23,6 +30,43 @@ const WEEKDAYS = ["M", "T", "W", "T", "F", "S", "S"];
 const STATUS_TEXT: Record<DoseStatus, string> = {
   done: "all taken", skipped: "missed", partly: "partly logged", none: "not logged", off: "nothing due",
 };
+
+/** How many times a day a tracked medicine is taken, and when: parts of the day to pick, each with its time. */
+function DoseTimesEditor({ item, id }: { item: Prescribed; id: number }) {
+  const act = useAct();
+  const [times, setTimes] = useState<DoseTimes>(item.dose_times);
+  const [open, setOpen] = useState(false);
+  const save = async () => {
+    if (await act(() => vita.setDoseTimes(id, times), `The doses of ${item.name} could not be changed.`)) setOpen(false);
+  };
+  if (!open) {
+    return (
+      <button className="vt-med-times" type="button" aria-label={`Change the doses of ${item.name}`} onClick={() => { setTimes(item.dose_times); setOpen(true); }}>
+        <Clock size={13} aria-hidden="true" />
+        {timesLabel(item.dose_times)}
+        <span>Change</span>
+      </button>
+    );
+  }
+  return (
+    <form className="vt-med-editor" aria-label={`Doses of ${item.name}`} onSubmit={(event) => { event.preventDefault(); void save(); }}>
+      {(Object.keys(SLOTS) as Slot[]).map((slot) => (
+        <div key={slot}>
+          <label>
+            <input type="checkbox" checked={!!times[slot]} onChange={() => setTimes(toggleSlot(times, slot))} />
+            {slotLabel(slot)}
+          </label>
+          <input className="lv-input" type="time" required aria-label={`${slotLabel(slot)} time`} disabled={!times[slot]} value={times[slot] ?? SLOTS[slot]}
+            onChange={(event) => setTimes({ ...times, [slot]: event.target.value })} />
+        </div>
+      ))}
+      <div className="vt-med-editor-actions">
+        <button className="lv-button" type="button" onClick={() => setOpen(false)}>Cancel</button>
+        <button className="lv-button lv-button-primary" type="submit">Save</button>
+      </div>
+    </form>
+  );
+}
 
 /** One prescribed medicine, with a switch to track it. */
 function PrescribedRow({ item }: { item: Prescribed }) {
@@ -50,43 +94,51 @@ function PrescribedRow({ item }: { item: Prescribed }) {
         </span>
         <span className={tracked ? "vt-med-state vt-med-state-on" : "vt-med-state"}>{tracked ? "Tracking" : "Track"}</span>
       </button>
+      {tracked && <DoseTimesEditor item={item} id={item.tracked_id!} />}
     </li>
   );
 }
 
-/** Taken or missed, for each medicine due on the picked day; the active choice again clears it. */
+/** Taken or missed, for each dose due on the picked day; the active choice again clears it. */
 function DayDoses({ day, due, doses, future }: { day: string; due: Medicine[]; doses: Map<string, boolean>; future: boolean }) {
   const act = useAct();
   if (!due.length) return <p className="vt-empty-note">Nothing to take on this day.</p>;
-  const choose = (medicine: Medicine, taken: boolean) => {
-    const logged = doses.get(doseKey(medicine.id, day));
-    return act(
-      () => (logged === taken ? vita.clearDose(medicine.id, day) : vita.logDose(medicine.id, day, taken)),
+  const choose = (medicine: Medicine, dose: DayDose, taken: boolean) =>
+    act(
+      () => (dose.taken === taken ? vita.clearDose(medicine.id, day, dose.slot) : vita.logDose(medicine.id, day, dose.slot, taken)),
       `${medicine.name} could not be logged.`,
     );
-  };
   return (
     <ul className="vt-med-doses" aria-label={`Medicines on ${dayLabel(day)}`}>
       {due.map((medicine) => {
-        const logged = doses.get(doseKey(medicine.id, day));
+        const rows = dayDoses(medicine, doses, day);
+        const taken = rows.filter((dose) => dose.taken).length;
         return (
           <li key={medicine.id}>
             <div>
               <strong>{medicine.name}</strong>
-              <span>{[timeLabel(medicine.remind_at), medicine.timing].filter(Boolean).join(" · ")}</span>
+              <span>{[medicine.timing, rows.length > 1 && `${taken} of ${rows.length} taken`].filter(Boolean).join(" · ")}</span>
             </div>
-            <div className="vt-segments" role="group" aria-label={`${medicine.name} on ${dayLabel(day)}`}>
-              <button className={logged === true ? "vt-segment vt-segment-done" : "vt-segment"} type="button" aria-pressed={logged === true}
-                disabled={future} onClick={() => choose(medicine, true)}>
-                <Check size={16} />
-                Taken
-              </button>
-              <button className={logged === false ? "vt-segment vt-segment-skipped" : "vt-segment"} type="button" aria-pressed={logged === false}
-                disabled={future} onClick={() => choose(medicine, false)}>
-                <X size={16} />
-                Missed
-              </button>
-            </div>
+            {rows.map((dose) => (
+              <div className="vt-med-dose" key={dose.slot}>
+                <span>
+                  {slotLabel(dose.slot)}
+                  <small>{timeLabel(dose.at)}</small>
+                </span>
+                <div className="vt-segments" role="group" aria-label={`${medicine.name}, ${dose.slot} of ${dayLabel(day)}`}>
+                  <button className={dose.taken === true ? "vt-segment vt-segment-done" : "vt-segment"} type="button" aria-pressed={dose.taken === true}
+                    disabled={future} onClick={() => choose(medicine, dose, true)}>
+                    <Check size={16} />
+                    Taken
+                  </button>
+                  <button className={dose.taken === false ? "vt-segment vt-segment-skipped" : "vt-segment"} type="button" aria-pressed={dose.taken === false}
+                    disabled={future} onClick={() => choose(medicine, dose, false)}>
+                    <X size={16} />
+                    Missed
+                  </button>
+                </div>
+              </div>
+            ))}
           </li>
         );
       })}
@@ -197,7 +249,7 @@ function MonthSummary({ medicines, today, shown }: { medicines: Medicine[]; toda
   );
 }
 
-/** The Health tab's medicines: pick them from your prescriptions in Luna Lexia, then log each day's dose. */
+/** The Health tab's medicines: pick them from your prescriptions in Luna Lexia, then log each dose of the day. */
 export function Medicines({ settings }: { settings: Settings }) {
   const { data, isPending } = useMedicines();
   const today = todayOf(settings);
@@ -239,7 +291,7 @@ export function Medicines({ settings }: { settings: Settings }) {
           ) : (
             <p className="vt-empty-note">No prescriptions yet. Upload a consultation summary to Luna Lexia, and its medicines appear here.</p>
           )}
-          <p className="vt-empty-note vt-med-hint">Pick the ones to track; each is due at {timeLabel("22:00")}. Removing one keeps its log.</p>
+          <p className="vt-empty-note vt-med-hint">Pick the ones to track; their doses follow the prescription until you change them. Removing one keeps its log.</p>
         </div>
         {tracked.length > 0 && <MonthSummary medicines={tracked} today={today} shown={shown} />}
         </div>
@@ -249,7 +301,7 @@ export function Medicines({ settings }: { settings: Settings }) {
           <div className="vt-card vt-empty">
             <Pill size={28} />
             <strong>Nothing tracked yet</strong>
-            <p>Pick a medicine from your prescriptions, then mark each day's dose taken or missed here.</p>
+            <p>Pick a medicine from your prescriptions, then mark each dose taken or missed here.</p>
           </div>
         )}
       </div>

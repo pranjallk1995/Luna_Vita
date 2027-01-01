@@ -10,6 +10,7 @@ from mcp.server.fastmcp import FastMCP
 from pydantic import BaseModel, ConfigDict, WithJsonSchema
 
 from app.core.clock import LocalClock
+from app.core.doses import Slot
 from app.core.models import (
     BodyFatTargetUpdate,
     AnalysisRange,
@@ -27,6 +28,7 @@ from app.core.models import (
     HealthMeasurementCreate,
     MeasurementBulkUpdate,
     MedicineCreate,
+    MedicineUpdate,
     WaterEntryCreate,
     WaterGoalUpdate,
     WorkoutBatch,
@@ -981,7 +983,8 @@ class LunaVitaMCPTools:
 
             done is true when the workout was done and false when it was skipped.
             types lists what a done workout trained, any of legs, back, chest,
-            shoulders, biceps, triceps, forearms, core, cardio, full_body (e.g. ["back",
+            shoulders, biceps, triceps, forearms, core, cardio,
+            upper_body, lower_body, full_body (e.g. ["back",
             "biceps"]); a skipped day has none. Recording a day again replaces
             its earlier record, types and notes included. The UI shows each
             record as a marker on the workout calendar, with an icon per type.
@@ -1213,8 +1216,8 @@ class LunaVitaMCPTools:
             """List the medicines the user tracks, and every medicine prescribed in their consultations in Luna Lexia.
 
             tracked: id, name, strength, form, timing (e.g. "at bed time"), dose_schedule (morning-noon-evening-night,
-            e.g. "0-0-0-1"), remind_at (HH:MM, 22:00 unless changed), start_date, end_date (null: until the doctor's
-            review), prescribed_by, and active (false: no longer tracked; its log is kept). prescribed: each medicine
+            e.g. "1-1-0-1"), dose_times (its doses of the day, each with its time: {"morning": "08:00", "noon": "14:00",
+            "night": "22:00"}), start_date, end_date (null: until the doctor's review), prescribed_by, and active (false: no longer tracked; its log is kept). prescribed: each medicine
             from a prescription, with source_key (pass it to track_prescribed_medicine), tracked_id (its id when
             tracked), and ended (its course is over). lexia_error says why prescriptions are missing, if they are.
             """
@@ -1224,7 +1227,8 @@ class LunaVitaMCPTools:
         def track_prescribed_medicine(source_key: str) -> dict[str, Any]:
             """Start tracking a medicine prescribed in Luna Lexia, by its source_key from list_medicines.
 
-            The Health tab's medicine calendar then shows it, and it can be logged each day as taken or missed.
+            The Health tab's medicine calendar then shows it, and each dose of the day can be logged as taken or missed.
+            Its doses follow the printed schedule; change them with set_medicine_doses.
             Tracking one that was tracked before tracks it again, with its log.
             """
             prescribed = next((item for item in medicines.overview(LocalClock.today())["prescribed"]
@@ -1235,22 +1239,39 @@ class LunaVitaMCPTools:
             return medicines.track(MedicineCreate.model_validate(fields))
 
         @server.tool()
+        def set_medicine_doses(medicine: str, dose_times: dict[Slot, str]) -> dict[str, Any]:
+            """Set how many times a day a tracked medicine is taken, and when.
+
+            medicine is its id or name from list_medicines. dose_times replaces its doses: each part of the day it
+            is taken (morning, noon, evening, night) with a time (HH:MM, 24-hour), e.g. three times a day:
+            {"morning": "08:00", "noon": "14:00", "night": "22:00"}. Doses already logged are kept.
+            """
+            return medicines.update(medicines.find(medicine)["id"], MedicineUpdate(dose_times=dose_times))
+
+        @server.tool()
         def get_medicines_due(day: str | None = None) -> dict[str, Any]:
             """The tracked medicines to take on a YYYY-MM-DD day (default today, Asia/Kolkata), and whether they were.
 
-            Each has id, name, strength, form, timing, remind_at (HH:MM, when it is due), and taken: true (taken),
-            false (missed), or null (not logged yet). A medicine is due between its start_date and end_date.
-            time is the time now (HH:MM, Asia/Kolkata): a dose whose remind_at has passed and is not taken is late.
+            Each has id, name, strength, form, timing, and doses, one per dose of the day: slot (morning, noon,
+            evening, night), at (HH:MM, when it is due), and taken: true (taken), false (missed), or null (not logged
+            yet). remind_at and taken beside them sum up the day: the first dose not logged yet, and null until all
+            are logged. A medicine is due between its start_date and end_date.
+            time is the time now (HH:MM, Asia/Kolkata): a dose whose at has passed and is not logged is late.
             """
             now = LocalClock.now()
             return {**medicines.due(self.optional_date(day) or now.date()), "time": now.strftime("%H:%M")}
 
         @server.tool()
-        def log_medicine_dose(medicine: str, taken: bool = True, day: str | None = None) -> dict[str, Any]:
+        def log_medicine_dose(
+            medicine: str, taken: bool = True, day: str | None = None, slot: Slot | Literal["all"] | None = None
+        ) -> dict[str, Any]:
             """Log a tracked medicine's dose on a YYYY-MM-DD day (default today, Asia/Kolkata) as taken or missed.
 
             medicine is its id or name from list_medicines (part of the name is enough, e.g. "atorvastatin").
-            taken is false when the dose was missed. Logging the day again replaces it.
+            taken is false when the dose was missed. slot is which dose of the day: morning, noon, evening, night,
+            or "all". Leave it out for a medicine taken once a day, or for today's dose due about now; the reply's
+            logged says which it was, so tell the user. Logging a dose again replaces it.
             """
             row = medicines.find(medicine)
-            return {"medicine": row["name"], **medicines.log(row["id"], self.optional_date(day) or LocalClock.today(), taken)}
+            on = self.optional_date(day) or LocalClock.today()
+            return {"medicine": row["name"], "day": on.isoformat(), "logged": medicines.log(row["id"], on, taken, slot)}

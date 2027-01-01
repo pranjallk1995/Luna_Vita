@@ -3,11 +3,12 @@
 import re
 import unicodedata
 from datetime import date, datetime
-from typing import Any, ClassVar, Literal
+from typing import Annotated, Any, ClassVar, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.core.clock import LocalClock
+from app.core.doses import Slot
 
 START_AFTER_END = "start_date cannot be after end_date."
 
@@ -16,7 +17,7 @@ Sex = Literal["male", "female", "other"]
 VerdictKind = Literal["prefer", "avoid", "neutral"]
 WorkoutType = Literal[
     "legs", "back", "chest", "shoulders", "biceps", "triceps", "forearms", "core", "cardio",
-    "full_body",
+    "upper_body", "lower_body", "full_body",
 ]
 
 
@@ -145,7 +146,7 @@ class WorkoutRecord(BaseModel):
 
     done: bool
     notes: str | None = Field(default=None, max_length=2_000)
-    types: list[WorkoutType] = Field(default_factory=list, max_length=10)
+    types: list[WorkoutType] = Field(default_factory=list, max_length=12)
 
     @field_validator("notes")
     @classmethod
@@ -212,12 +213,18 @@ class ExerciseBatch(BaseModel):
     exercises: list[ExerciseEntry] = Field(min_length=1, max_length=50)
 
 
+Clock = Annotated[str, Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
+# When in the day a medicine is taken: at least one part of the day, each with its time.
+DoseTimes = Annotated[dict[Slot, Clock], Field(min_length=1)]
+
+
 class MedicineCreate(BaseModel):
     """A medicine to track, usually one picked from a prescription in Luna Lexia.
 
     ``source_key`` names the prescription line it came from, so picking it again
     tracks the same medicine rather than a second copy. ``end_date`` is the last day
-    to take it; none means until the doctor reviews it.
+    to take it; none means until the doctor reviews it. ``dose_times`` is when in the
+    day it is taken; none follows ``dose_schedule``.
     """
 
     name: str = Field(min_length=1, max_length=120)
@@ -225,7 +232,7 @@ class MedicineCreate(BaseModel):
     form: str | None = Field(default=None, max_length=40)
     timing: str | None = Field(default=None, max_length=120)
     dose_schedule: str | None = Field(default=None, max_length=40)
-    remind_at: str = Field(default="22:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    dose_times: DoseTimes | None = None
     start_date: date | None = None
     end_date: date | None = None
     prescribed_by: str | None = Field(default=None, max_length=120)
@@ -251,16 +258,17 @@ class MedicineCreate(BaseModel):
 
 
 class MedicineUpdate(BaseModel):
-    """Track a medicine or stop tracking it (its log is kept), or change when it is due."""
+    """Track a medicine or stop tracking it (its log is kept), or change its doses of the day."""
 
     active: bool | None = None
-    remind_at: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    dose_times: DoseTimes | None = None
 
 
 class MedicineDose(BaseModel):
-    """Whether a day's dose of a medicine was taken (true) or missed (false)."""
+    """Whether a dose of a medicine was taken (true) or missed (false); ``slot`` is which of the day's."""
 
     taken: bool
+    slot: Slot | None = None
 
 
 class DailyRecommendationsUpsert(BaseModel):
@@ -448,7 +456,7 @@ class WorkoutBulkUpdate(BulkUpdate):
 
     only_done: bool | None = None
     done: bool | None = None
-    types: list[WorkoutType] | None = Field(default=None, max_length=10)
+    types: list[WorkoutType] | None = Field(default=None, max_length=12)
     notes: str | None = Field(default=None, max_length=2_000)
 
     @field_validator("notes")

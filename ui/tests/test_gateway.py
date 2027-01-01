@@ -143,7 +143,7 @@ class ProxyTests(GatewayTestCase):
             ("PUT", "/api/medicines/3", 200),
             ("GET", "/api/medicines/doses?start=2026-12-01&end=2026-12-31", 200),
             ("PUT", "/api/medicines/3/doses/2026-12-08", 200),
-            ("DELETE", "/api/medicines/3/doses/2026-12-08", 204),
+            ("DELETE", "/api/medicines/3/doses/2026-12-08?slot=noon", 204),
         ):
             response = self.client.request(method, path, json={} if method in ("POST", "PUT") else None)
             self.assertEqual(response.status_code, status, (method, path))
